@@ -48,7 +48,8 @@ export default function PricingPage() {
         </p>
         <h1>AI dubbing pricing and credit plans</h1>
         <p>
-          More stories. <em>Fewer boundaries.</em>
+          Buy 100 dubbing credits for $9.90 with the one-time Starter Pack.
+          No subscription is required.
         </p>
       </section>
       <section className="container">
@@ -89,6 +90,10 @@ export default function PricingPage() {
       <Faq
         items={[
           [
+            "Can I buy dubbing credits without a subscription?",
+            "Yes. The $9.90 Starter Pack includes 100 credits with no recurring billing. That covers 10 minutes of standard dubbing or 5 minutes of high-fidelity dubbing. Starter Pack credits never expire.",
+          ],
+          [
             "How much does AI dubbing cost?",
             "AI dubbing starts at $0.82 per minute with Studio. Creator includes 20 minutes for $19 per month, and Studio includes 60 minutes for $49 per month. New accounts get 5 minutes of standard dubbing once at signup.",
           ],
@@ -107,9 +112,8 @@ export default function PricingPage() {
           [
             "Can I cancel anytime?",
             <>
-              Yes — you can cancel a monthly subscription at any time to stop
-              the next renewal, or choose the one-time Starter Pack with no
-              recurring billing. See the{" "}
+              Yes. You can cancel a monthly subscription at any time to stop
+              the next renewal. See the{" "}
               <Link className="underline" href="/refund-policy">
                 Refund Policy
               </Link>{" "}

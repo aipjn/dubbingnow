@@ -17,12 +17,10 @@ export default function RefundPolicy() {
         Last updated: <time dateTime="2026-12-20">December 20, 2026</time>
       </p>
 
-      <h2>Free trial</h2>
+      <h2>Welcome credits</h2>
       <p>
-        You can try dubbing once for up to 30 seconds after verification,
-        without creating an account. Eligible new accounts receive a one-time
-        grant of 50 credits, enough for 5 minutes of standard dubbing. Both
-        allowances are free.
+        Eligible new accounts receive 50 free credits once, enough for 5
+        minutes of standard dubbing.
       </p>
 
       <h2>Failed or cancelled jobs</h2>

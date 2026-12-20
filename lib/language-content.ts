@@ -200,15 +200,15 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       "Create Hindi dubbing for a narrated lesson, an app walkthrough, an interview, or an explainer with up to four speakers. Prepare clear speech and short instructions, keep a checklist of product names and English terms, and ask a Hindi-speaking reviewer to check the generated narration with the original visuals.",
     workflowTitle: "Make a Hindi dub your viewers can follow",
     workflowDescription:
-      "Use a focused lesson, check mixed-language terminology, and review the spoken result before publishing.",
+      "Dub a lesson or interview into Hindi, check mixed-language terminology, and review the spoken result before publishing.",
     steps: [
       [
-        "Prepare a clear lesson",
-        "Choose one narrator explaining one topic. Remove background conversations, leave pauses between instructions, and note any names, numbers, or English interface labels that the viewer must recognize.",
+        "Prepare a clear recording",
+        "Choose a focused lesson or an interview with up to four speakers taking turns. Avoid overlapping speech and note any names, numbers, or English interface labels the viewer needs to recognize.",
       ],
       [
         "Select Hindi and your voice mode",
-        "Choose the source language or auto-detect, then Hindi as the target. For cloning, include a clean passage from the original narrator in the uploaded recording.",
+        "Choose the source language or auto-detect, then Hindi as the target. For voice cloning, use a recording with clear speech from each speaker.",
       ],
       [
         "Check meaning and pacing",
@@ -269,7 +269,7 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       ],
       [
         "Can I dub an English video into Hindi without a Hindi voice actor?",
-        "Yes. Upload a clear English video (up to four speakers taking turns) and select Hindi as the target. Choose a preset voice or clone the original speaker with permission, then have a Hindi-speaking reviewer check the result.",
+        "Yes. Upload a clear English video with up to four speakers taking turns and select Hindi as the target. Choose a preset voice or clone the original speakers with permission, then have a Hindi-speaking reviewer check the result.",
       ],
       [
         "Does Hindi dubbing keep the original background music?",

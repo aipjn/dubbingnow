@@ -8,9 +8,8 @@ export function CurrentLimits() {
   if (!policy)
     return (
       <p>
-        The upload tool shows the current duration limit, guest trial allowance,
-        and credit quote before you start. Check Pricing for the latest account
-        allowance and rates.
+        The upload tool shows the current duration limit and credit quote before
+        you start. Check Pricing for account allowances and rates.
       </p>
     );
   return (
@@ -18,11 +17,8 @@ export function CurrentLimits() {
       <p>
         Current limits: account recordings can be up to{" "}
         {policy.maxDurationSeconds} seconds ({policy.maxDurationSeconds / 60}{" "}
-        minutes), subject to your available credits. Guests get{" "}
-        {policy.guestTrialUses}{" "}
-        {policy.guestTrialUses === 1 ? "trial" : "trials"} of up to{" "}
-        {policy.guestTrialSeconds} seconds after human verification. Eligible
-        new accounts receive {policy.signupCredits} credits once.
+        minutes), subject to your available credits. Eligible new accounts
+        receive {policy.signupCredits} credits once.
       </p>
       <p>
         Standard speech costs {policy.creditsPerMinute.standard} credits per

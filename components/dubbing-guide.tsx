@@ -71,13 +71,12 @@ export function DubbingGuide() {
             AI dubbing turns spoken narration into another language. DubbingNow
             transcribes your recording, translates the speech, generates a new
             voice track, and aligns that track to the original timeline. You can
-            choose an available preset voice or try cloning the original
-            narrator using clear reference speech from the upload.
+            choose a preset voice or clone the original speakers using speech
+            from the upload.
           </p>
           <p>
-            DubbingNow supports up to four speakers taking turns. For interviews,
-            avoid overlapping dialogue. A speaker without a clean reference
-            passage will use a preset voice in clone mode.
+            DubbingNow supports interviews and other recordings with up to four
+            speakers. Use clear speech and avoid overlapping dialogue.
             The tool does not edit mouth movements or translate text embedded in
             the picture.
           </p>
@@ -153,11 +152,10 @@ export function DubbingGuide() {
           </p>
         </section>
         <section>
-          <h3>How do the free trial and credits work?</h3>
+          <h3>How do dubbing credits work?</h3>
           <CurrentLimits />
           <p>
-            A guest trial and account credits are separate allowances. An
-            account’s welcome credits are granted once, not on every sign-in.
+            Eligible new accounts receive welcome credits once.
             Credits are reserved when a task is accepted, consumed when it
             completes, and returned if it fails or is cancelled. Check the{" "}
             <Link href="/pricing">pricing page</Link> and the quote for the
@@ -167,11 +165,10 @@ export function DubbingGuide() {
         <section>
           <h3>How should I prepare a voice for cloning?</h3>
           <p>
-            Include a clean 10–30 second passage of the narrator speaking
-            naturally. The reference is taken from your source recording, so you
-            do not need a separate recording step for the default cloning
-            workflow. Use a recording you have permission to translate and a
-            voice you have permission to clone.
+            For best results, include a clean passage of each speaker talking
+            naturally. The default cloning workflow uses your source recording
+            as the reference. Only translate recordings and clone voices you
+            have permission to use.
           </p>
           <p>
             Mechanical delivery, background music, distortion, and very little
@@ -196,7 +193,7 @@ export function DubbingGuide() {
             After the audio upload has finished and the task is accepted,
             processing continues in the background. When returning to a video
             project, you may need to select the same original video again to
-            assemble its video download. Results remain available for 24 hours
+            assemble its video download. Results remain available for 30 days
             after completion, so save the finished audio before it expires. The
             privacy notice in the footer explains file handling and retention.
           </p>

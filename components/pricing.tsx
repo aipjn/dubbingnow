@@ -164,7 +164,7 @@ export function PricingCards() {
                   {buttonText}
                 </Link>
               ) : (
-                <span className={buttonClass}>{buttonText}</span>
+                <span className={buttonClass} />
               )}
               <ul>
                 {[
@@ -188,15 +188,6 @@ export function PricingCards() {
         })}
       </div>
       <div className="pricing-note">
-        <p>
-          Try a recording up to {displayPolicy.guestTrialSeconds} seconds
-          without signing in, after human verification.{" "}
-          {displayPolicy.guestTrialUses} free{" "}
-          {displayPolicy.guestTrialUses === 1 ? "try" : "tries"}.
-        </p>
-        <Link className="text-link" href="/#dubbing-tool">
-          Try for free →
-        </Link>
         <p>
           Standard: {displayPolicy.creditsPerMinute.standard} credits / minute ·
           High-fidelity: {displayPolicy.creditsPerMinute.high_fidelity} credits

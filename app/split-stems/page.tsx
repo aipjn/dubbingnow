@@ -279,9 +279,7 @@ export default function SplitStemsPage() {
             <p>
               You can play and download the sample stems for free without an
               account. Processing your own file requires a workspace with audio
-              separation enabled. The{" "}
-              <Link href="/#dubbing-tool">Dubbing guest trial</Link> covers a
-              recording up to 30 seconds after verification.
+              separation enabled.
             </p>
           </details>
         </section>

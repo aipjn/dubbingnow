@@ -174,7 +174,7 @@ export function WhySection() {
             icon: Play,
             title: "From upload to preview",
             description:
-              "Get started without an account. Follow the progress, listen to the result, and download it on the same page.",
+              "Follow the progress, listen to the result, and download it on the same page.",
           },
         ].map((feature) => (
           <div className="feature" key={feature.title}>

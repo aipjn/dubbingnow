@@ -127,7 +127,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </>
         )}
       </p>
-      <Link href="/#dubbing-tool">Try without an account →</Link>
     </form>
   );
 }

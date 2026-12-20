@@ -1834,9 +1834,7 @@ function DubbingToolContent({
             <div className="tool-bottom">
               <span>
                 <CheckCircle2 size={14} />
-                {quota?.kind === "user"
-                  ? "Your credits, your stories"
-                  : "No sign-up required"}
+                Preview before you download
               </span>
               <div
                 className="sample-actions"

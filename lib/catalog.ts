@@ -145,7 +145,7 @@ export const tools = [
     faqs: [
       [
         "Can I dub a video with multiple speakers?",
-        "Yes. Up to four speakers can take turns. Avoid overlapping voices. In clone mode, each speaker needs a clean 10–30 second passage or their lines use a preset voice.",
+        "Yes. DubbingNow supports up to four speakers taking turns. For voice cloning, clear speech from each speaker helps preserve their voice. Avoid overlapping dialogue.",
       ],
       [
         "Can I clone a voice?",
@@ -239,16 +239,16 @@ export const commonFaqs: [string, string][] = [
     "Choose a clear recording with up to four speakers, select the source and target languages, and start dubbing. The workflow transcribes and translates the narration, generates a preset or cloned voice, and aligns the new audio. Review the result on the same page before downloading it.",
   ],
   [
-    "Do I need an account to get started?",
-    "No. A guest can try a short recording after human verification. The tool shows the current trial duration and remaining uses before you start. Sign in to use account credits and see your account’s processing records; the guest allowance and account credits are separate.",
+    "What can I do with an account?",
+    "Sign in to use your dubbing credits and view completed recordings in your history.",
   ],
   [
     "Can I dub a video with multiple speakers?",
-    "Yes. Up to four speakers can take turns. Avoid overlapping voices. In clone mode, each speaker needs a clean 10–30 second passage or their lines use a preset voice.",
+    "Yes. DubbingNow supports up to four speakers taking turns. For voice cloning, clear speech from each speaker helps preserve their voice. Avoid overlapping dialogue.",
   ],
   [
     "What can I try for free?",
-    "Guests can use a limited short-recording trial after human verification. Eligible new accounts receive a one-time credit gift. The tool displays your allowance and quotes the credit cost before processing. Failed or cancelled jobs return their reserved credits. See Pricing for current limits and rates.",
+    "Eligible new accounts receive welcome credits once. The tool displays your allowance and quotes the credit cost before processing. Failed or cancelled jobs return their reserved credits. See Pricing for current limits and rates.",
   ],
   [
     "Does DubbingNow preserve the original speaker’s voice?",
