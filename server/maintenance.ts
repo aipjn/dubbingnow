@@ -2,7 +2,7 @@ import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import type { UploadRow, JobRow } from "./store";
 import type { DataStore } from "./persistence";
-import { PrivateStorage } from "./storage";
+import { PrivateStorage, type StoredJobResult } from "./storage";
 export async function cleanup(
   store: DataStore,
   storage = new PrivateStorage(store.config, store),
@@ -27,6 +27,11 @@ export async function cleanup(
     "SELECT * FROM jobs WHERE settled=1 AND updated<?",
     now - retention,
   )) {
+    const result: StoredJobResult | null = job.result
+      ? JSON.parse(job.result)
+      : null;
+    if (result?._timelineLease)
+      await storage.removeTimeline(job.id, result._timelineLease);
     if (storage.r2) {
       const key = await storage.resultKey(job.id);
       if (key) await storage.r2.remove(key);

@@ -89,7 +89,7 @@ D1 通过 REST API 访问，R2 通过 AWS S3 SDK 和签名 URL 访问，**本项
 
 ## 5. 当前功能和模型配置
 
-当前适合清晰的单人讲解、旁白或口播。最多 1 个说话人；不支持重叠对话。目标语言 12 种：英语、西班牙语、法语、德语、葡萄牙语、意大利语、日语、韩语、中文、印地语、阿拉伯语、荷兰语。
+配音支持清晰讲解、旁白和轮流发言，默认最多 4 个说话人，不支持重叠对话。发布时检查 Vercel 的 `MAX_SPEAKERS`，显式配置会覆盖默认值。目标语言 12 种：英语、西班牙语、法语、德语、葡萄牙语、意大利语、日语、韩语、中文、印地语、阿拉伯语、荷兰语。
 
 当前策略为：游客一次 30 秒试用；验证后的新账户一次性赠送最多 50 积分；标准 / 高保真分别每分钟 10 / 20 积分，按秒计费，最低 1 积分。音频上限默认 100,000,000 字节、300 秒。最终以 `/v1/billing/policy` 与 `/v1/capabilities` 为准，策略可调整；积分不是美元定价。
 
@@ -193,18 +193,15 @@ Auth0 允许根域、www、`localhost:3000`、`127.0.0.1:3000` 的对应回调 `
 
 ## 8. 密钥在哪里，哪些能复用
 
-本机已有两份主要私有配置：
+本地开发、Worker 和真实验收统一从项目根目录的 `.env.local` 读取配置。新增或轮换开发密钥时只维护这个文件。运行 `npm run keys:check` 查看文件位置、变量名、配置状态和进程环境覆盖情况。该命令不显示值、不发起网络请求。修改后重启对应服务。
 
-- 开发：`/Users/h0270/Documents/ChatGPT/web-vc/.env.local`。
-- 已发布生产配置：`/Users/h0270/Documents/ChatGPT/web-vc/.runtime/vercel/production.env`，37 项变量。
-- 本次另整理的私有密钥副本：`/Users/h0270/Documents/ChatGPT/web-vc/.runtime/handover/credentials.env`；用途索引为同目录 `credentials-index.json`，说明见 `README.md`。
-
-这些文件由 `.gitignore` 排除；环境文件权限为 `600`。私有副本是本日快照，后续修改 Vercel 配置或轮换密钥后要同步维护，不能把旧副本当永远最新。
+`.env.local` 由 Git 忽略，文件权限使用 `600`。`.env.example` 只提供配置模板。生产密钥在 Vercel 环境变量中管理。`.runtime/handover/credentials.env` 和 `.runtime/vercel/production.env` 属于历史快照，不用于自动加载或回填开发配置。
 
 | 变量 / 标识                                                       | 用途与权限                       | 复用范围                                                                        |
 | ----------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY`                                                  | 调用 Google 识别、翻译、预设合成 | 同一服务可复用；新项目使用会共享所属 Google 项目的额度和费用，受原 key 限制约束 |
 | `FISH_API_KEY`                                                    | Fish API 合成及账号能力          | 同账号服务可用，共享费用/限制；不代表增加保存音色席位                           |
+| `KIE_API_KEY` | Seed Audio 视频翻译、分轨、视频生成音频 | 使用同一账户的项目共享额度与费用 |
 | `CLOUDFLARE_D1_API_TOKEN`                                         | 当前账户的 D1 读写               | 配合 account/database ID；接入它会访问现有业务数据，不用于无关项目测试          |
 | `CLOUDFLARE_R2_ACCESS_KEY_ID` + `CLOUDFLARE_R2_SECRET_ACCESS_KEY` | `dubbingnow-audio` 桶对象读写    | 仅当前授权桶，新增桶不自动获权；二者配套使用                                    |
 | `STORAGE_SIGNING_SECRET`                                          | 本站上传/下载票据 HMAC 签名      | 同一项目的所有 API/消费者必须一致；改动会使旧票据失效，不跨站共用               |
@@ -220,7 +217,7 @@ Auth0 允许根域、www、`localhost:3000`、`127.0.0.1:3000` 的对应回调 `
 
 ## 9. 本地如何开发和调试
 
-工作目录：`/Users/h0270/Documents/ChatGPT/web-vc`。Node 至少 22.16，安装 FFmpeg / ffprobe；按锁文件用 `npm ci`。现有 `.env.local` 含真实服务凭据，**不要用示例覆盖它**。
+在 DubbingNow 项目根目录执行开发命令。Node 至少 22.16，安装 FFmpeg / ffprobe；按锁文件用 `npm ci`。现有 `.env.local` 含真实服务凭据，**不要用示例覆盖它**。
 
 本地运行有两种方式：
 

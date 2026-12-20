@@ -9,7 +9,7 @@ export const dynamicParams = false;
 export const metadata: Metadata = {
   title: "Prepare Your Video for AI Dubbing | DubbingNow",
   description:
-    "Prepare clear, single-speaker video for AI dubbing, with practical checks for narration, names, translation, and timing.",
+    "Prepare your video for AI dubbing, with practical checks for narration, multi-speaker clarity, names, translation, and timing.",
   alternates: { canonical: "/blog/preparing-a-video-for-dubbing" },
 };
 export default async function BlogPost({
@@ -39,12 +39,13 @@ export default async function BlogPost({
           dialogue, lower it in your original edit. Avoid heavy reverb and
           clipping, which can make short words and names hard to recognize.
         </p>
-        <h2>Use one narrator per recording</h2>
+        <h2>Keep speakers distinct and non-overlapping</h2>
         <p>
-          This release supports one clear speaker per recording. Multi-speaker
-          interviews and overlapping conversations are not supported, even if
-          speakers take turns. Start with a solo narration or prepare a new
-          single-narrator explanation of the material.
+          DubbingNow supports up to four speakers taking turns in one recording.
+          Avoid overlapping voices so each speaker is easy to identify. For
+          voice cloning, give each speaker a clean 10–30 second passage without
+          crosstalk or loud music; otherwise their lines fall back to a preset
+          voice.
         </p>
         <h2>Check names and specialist language</h2>
         <p>

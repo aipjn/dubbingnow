@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "About DubbingNow",
   description:
-    "Translate single-speaker videos and audio with DubbingNow. Learn about voice cloning, preset voices, and supported recording types.",
+    "Translate videos and audio with up to four speakers using DubbingNow. Learn about voice cloning, preset voices, and supported recording types.",
   alternates: { canonical: "/about" },
 };
 export default function About() {
@@ -15,13 +15,13 @@ export default function About() {
         One simple workflow.
       </h1>
       <p className="article-lead">
-        DubbingNow helps creators translate clear, single-speaker recordings
-        into other languages.
+        DubbingNow helps creators translate videos and audio recordings with up
+        to four speakers into other languages.
       </p>
       <h2>Start with your story</h2>
       <p>
         Our goal is to make the first step simple: upload a video or audio
-        recording with one narrator, choose a language, and review the
+        recording with clear speech, choose a language, and review the
         translated audio in one workflow.
       </p>
       <h2>Choose the voices for your story</h2>
@@ -33,10 +33,10 @@ export default function About() {
       </p>
       <h2>Supported recordings</h2>
       <p>
-        This release is for one clear speaker per recording. Multi-speaker
-        conversations, lip-sync editing, and translated on-screen text are not
-        supported. The tool displays current duration limits and credit costs
-        before processing. Paid purchases are not currently available.
+        DubbingNow supports up to four speakers taking turns in one recording.
+        Overlapping dialogue, lip-sync editing, and translated on-screen text
+        are not supported. The tool displays current duration limits and credit
+        costs before processing.
       </p>
     </article>
   );

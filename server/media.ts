@@ -157,12 +157,17 @@ function tempoFilters(ratio: number) {
   parts.push(`atempo=${ratio.toFixed(6)}`);
   return parts.join(",");
 }
-export async function alignSegment(
+// Leave a short pause and cap stretching to avoid dragging out short replies.
+export function speechTempo(seconds: number, slot: number) {
+  if (seconds > slot) return seconds / slot;
+  if (seconds < 1 || slot - seconds < 0.35) return 1;
+  return Math.max(0.92, seconds / (slot - 0.15));
+}
+export async function prepareSpeech(
   config: ServerConfig,
   wav: Buffer,
   dir: string,
   index: number,
-  duration: number,
   signal: AbortSignal,
 ) {
   requireValue(
@@ -176,8 +181,17 @@ export async function alignSegment(
   const input = path.join(dir, `speech-${index}.wav`),
     output = path.join(dir, `aligned-${index}.pcm`);
   await writeFile(input, wav, { mode: 0o600 });
-  const metadata = await probe(config, input, signal),
-    ratio = metadata.duration / duration;
+  const { duration: seconds } = await probe(config, input, signal);
+  return { input, output, seconds };
+}
+export async function alignSegment(
+  config: ServerConfig,
+  clip: Awaited<ReturnType<typeof prepareSpeech>>,
+  duration: number,
+  signal: AbortSignal,
+) {
+  const {input, output, seconds} = clip;
+  const ratio = speechTempo(seconds, duration);
   requireValue(
     ratio <= 4,
     "PROCESSING_FAILED",
@@ -185,7 +199,7 @@ export async function alignSegment(
     502,
   );
   const filter = [
-    ...(ratio > 1.02 ? [tempoFilters(ratio)] : []),
+    ...(ratio !== 1 ? [tempoFilters(ratio)] : []),
     "apad",
     `atrim=duration=${duration.toFixed(6)}`,
   ].join(",");

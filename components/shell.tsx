@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { ArrowUpRight, AudioLines, Globe2, Menu } from "lucide-react";
+import { AudioLines, Globe2, Menu } from "lucide-react";
 import { AccountNavigation } from "./account/navigation";
-import { tools } from "@/lib/catalog";
-import { ToolsNavigation } from "./tools-navigation";
+import {
+  audioSeparation,
+  seedToolPages,
+  seedToolsEnabled,
+  tools,
+  translateVideo,
+} from "@/lib/catalog";
+import { HomeLink } from "./dubbing-start-link";
 
 export function Logo() {
   return (
@@ -23,26 +29,25 @@ export function Header() {
       <div className="container header-inner">
         <Logo />
         <nav className="desktop-nav" aria-label="Main navigation">
-          <ToolsNavigation />
+          <HomeLink />
+          {seedToolsEnabled && (
+            <Link href={translateVideo.path}>Translate Video</Link>
+          )}
           <Link href="/languages">Languages</Link>
           <Link href="/pricing">Pricing</Link>
           <Link href="/how-to-dub-a-video">How it works</Link>
           <Link href="/blog">Blog</Link>
         </nav>
         <AccountNavigation />
-        <Link className="nav-cta" href="/#dubbing-tool">
-          Start dubbing <ArrowUpRight size={15} />
-        </Link>
         <details className="mobile-nav">
           <summary aria-label="Open navigation">
             <Menu size={23} />
           </summary>
           <nav aria-label="Mobile navigation">
-            {tools.map((tool) => (
-              <Link key={tool.slug} href={`/${tool.slug}`}>
-                {tool.name}
-              </Link>
-            ))}
+            <HomeLink />
+            {seedToolsEnabled && (
+              <Link href={translateVideo.path}>Translate Video</Link>
+            )}
             <Link href="/languages">Languages</Link>
             <Link href="/pricing">Pricing</Link>
             <Link href="/how-to-dub-a-video">How it works</Link>
@@ -71,10 +76,15 @@ export function Footer() {
           </span>
         </div>
         <div>
-          <h3>Tools</h3>
+          <h3>Dubbing workflows</h3>
           {tools.map((tool) => (
             <Link key={tool.slug} href={`/${tool.slug}`}>
               {tool.name}
+            </Link>
+          ))}
+          {seedToolPages.map((tool) => (
+            <Link key={tool.path} href={tool.path}>
+              {tool.path === audioSeparation.path ? audioSeparation.heading : tool.name}
             </Link>
           ))}
         </div>

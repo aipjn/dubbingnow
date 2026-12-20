@@ -63,12 +63,12 @@ export const tools = [
   {
     slug: "auto-dubbing",
     name: "Auto Dubbing",
-    title: "Auto Dubbing for Single-Speaker Recordings | DubbingNow",
+    title: "Auto Dubbing for Videos and Audio | DubbingNow",
     eyebrow: "LESS EDITING. MORE CREATING.",
     description:
-      "Auto dubbing for clear, single-speaker recordings — translate and dub your narration in one workflow.",
+      "Auto dubbing for videos and audio with up to four speakers — translate and dub your narration in one workflow.",
     intro:
-      "Auto dubbing is for clear, single-speaker recordings. It brings transcription, translation, and speech generation into one workflow, so you can adapt a narrated recording without exporting every line yourself. Multi-speaker interviews and overlapping conversations are not supported in the current tool.",
+      "Auto dubbing supports up to four speakers. It brings transcription, translation, and speech generation into one workflow, so you can adapt a narrated recording without exporting every line yourself. For interviews, use clean audio with speakers taking turns.",
     accept: "all" as const,
     icon: "sparkles",
     use: "A complete recording, translated in one workflow.",
@@ -79,11 +79,27 @@ export const tools = [
       ],
       [
         "Do I need to split a video by speaker?",
-        "For this release, use one clear speaker per recording. Cloning uses reference speech from that recording.",
+        "No. Up to four speakers can take turns in one recording. Avoid overlapping speech so each voice is easy to identify.",
       ],
       [
         "Does auto dubbing copy the original voice?",
         "Choose voice cloning to use the original speaker’s voice, using clean reference speech from the recording. Preset voices are also available.",
+      ],
+      [
+        "Which recordings and file formats can I use for auto dubbing?",
+        "Use a clear lesson, interview, product walkthrough, podcast, or narrated presentation with up to four speakers taking turns. Choose an MP4 or MOV video, or supported audio such as MP3 or WAV. Check the upload tool for file-size and duration limits. Avoid overlapping speech so each voice is easy to identify.",
+      ],
+      [
+        "Which languages does automatic dubbing support?",
+        "Choose English, Spanish, French, German, Portuguese, Italian, Japanese, Korean, Chinese, Hindi, Arabic, or Dutch as the source or target. You can also auto-detect the source. Choose a different target language and test a short clip; the language selector does not provide separate regional accent controls.",
+      ],
+      [
+        "How long does auto dubbing take, and can I process a whole course?",
+        "There is no fixed turnaround time: duration, queue, and voice mode affect processing. Test one representative lesson first. Split longer recordings at natural topic boundaries to fit the allowance shown in the tool. Each clip and target language is a separate job; the tool does not batch a whole course automatically.",
+      ],
+      [
+        "Will auto dubbing keep my music, subtitles, and video picture?",
+        "Supported video input retains the original picture, while the generated track replaces the entire original soundtrack, including music and effects. Keep the source video available for browser assembly and download. Subtitles, on-screen text, and mouth movements are unchanged and need separate editing. Audio-only input produces audio.",
       ],
     ],
   },
@@ -93,12 +109,12 @@ export const tools = [
     title: "AI Video Dubbing - Dub Videos with AI | DubbingNow",
     eyebrow: "YOUR NEXT AUDIENCE IS EVERYWHERE.",
     description:
-      "AI video dubbing for clear, single-speaker recordings. Translate the narration and bring your video to a new audience.",
+      "AI video dubbing for videos with up to four speakers. Translate the narration and bring your video to a new audience.",
     intro:
       "AI video dubbing is designed for video creators, educators, and teams adapting visual content. Choose an MP4 or MOV and a target language, then preview and download your dubbed video on this page.",
     accept: "video" as const,
     icon: "video",
-    use: "Tutorials, narrated videos, and single-speaker stories.",
+    use: "Tutorials, interviews, narrated videos, and stories.",
     faqs: [
       [
         "Which video formats can I upload?",
@@ -120,28 +136,20 @@ export const tools = [
     title: "Voice Dubbing - Dub Voices in Any Language | DubbingNow",
     eyebrow: "ONE VOICE. MORE POSSIBILITIES.",
     description:
-      "Voice dubbing for clear, single-speaker recordings, using a preset voice or a clone of your narrator.",
+      "Voice dubbing for videos and audio with up to four speakers, using preset voices or clones of your speakers.",
     intro:
       "Voice dubbing helps adapt narrated content. Choose a preset voice or clone the original voice using clean reference speech from the recording.",
     accept: "all" as const,
     icon: "mic",
-    use: "Clear narration, tutorials and single-speaker recordings.",
+    use: "Clear narration, tutorials, and multi-speaker recordings.",
     faqs: [
       [
-        "What happens when there are several speakers?",
-        "DubbingNow supports one clear speaker per recording. Multi-speaker recordings and overlapping conversations are not supported, even when speakers take turns.",
+        "Can I dub a video with multiple speakers?",
+        "Yes. Up to four speakers can take turns. Avoid overlapping voices. In clone mode, each speaker needs a clean 10–30 second passage or their lines use a preset voice.",
       ],
       [
         "Can I clone a voice?",
         "Choose voice cloning to use clear reference speech from the speaker in your uploaded recording. Include a clean 10–30 second passage. Quality varies with the recording and the target language; review the result before sharing it.",
-      ],
-      [
-        "How long does it take to dub a 40-minute course?",
-        "There is no fixed turnaround time for a 40-minute course. Check the duration and file-size limits shown in the upload tool first; if a lesson exceeds your allowance, divide it into shorter single-speaker recordings at natural topic breaks. Processing time depends on the recording, target language, voice mode, and queue. Test a short representative lesson before planning the rest, and allow time to review the translated meaning and timing. Each clip and target language is a separate job; the tool does not batch an entire course automatically.",
-      ],
-      [
-        "Can I combine the dubbed audio with my original video?",
-        "Yes. Start with an MP4 or MOV video: the browser keeps the original picture on your device, sends the extracted audio for dubbing, then combines the translated track with the video for preview and download. Keep the original file available; after returning to a project, you may need to select it again to assemble the download. Audio-only uploads produce an audio file that you can add to a video in your editor. The generated track replaces the original soundtrack, including its music and sound effects.",
       ],
     ],
   },
@@ -151,7 +159,7 @@ export const tools = [
     title: "Audio Dubbing - Dub Audio Files Online | DubbingNow",
     eyebrow: "BIG IDEAS. NO LANGUAGE BARRIER.",
     description:
-      "Audio dubbing for clear, single-speaker recordings: solo podcasts, lessons, and voice recordings.",
+      "Audio dubbing for podcasts, lessons, interviews, and voice recordings with up to four speakers.",
     intro:
       "Audio dubbing translates recordings without a video track. Upload MP3 or WAV audio, choose the language for your listeners, and preview or download the resulting audio here.",
     accept: "audio" as const,
@@ -164,7 +172,7 @@ export const tools = [
       ],
       [
         "Can I use this for a podcast?",
-        "Yes, for clear single-speaker narration within the duration limit shown in the upload tool.",
+        "Yes, for podcasts and interviews with up to four speakers taking turns within the duration limit shown in the upload tool.",
       ],
       [
         "Do I get a video back?",
@@ -174,10 +182,61 @@ export const tools = [
   },
 ];
 
+export const videoTranslation = {
+  path: "/video-translation",
+  name: "Video Translation",
+  title: "Video Translation | DubbingNow",
+  description:
+    "Preview one-step video translation with a sample. Compare the original English video with its Spanish translation, then download the translated video.",
+};
+
+export const translateVideo = {
+  path: "/translate-video",
+  name: "Translate Video",
+  title: "Translate Video Online — Video Translation in Any Language",
+  description:
+    "Get a translated MP4 with the original picture and a new audio track, plus a separate WAV download. Preview the result in your browser.",
+};
+
+export const musicRemoval = {
+  path: "/remove-music-from-video",
+  name: "Remove Music From Video",
+  title: "Remove Music From Video — Keep the Voice",
+  description:
+    "Remove background music from your video, keep the spoken dialogue, and download a finished MP4 or a separate WAV audio track.",
+};
+
+export const audioSeparation = {
+  path: "/split-stems",
+  name: "Audio Separation",
+  heading: "Split Stems",
+  title: "Split Stems: Separate Any Audio Into Individual Tracks",
+  description:
+    "Separate dialogue, music and sound effects from an audio or video file. Preview each track and download it as a separate WAV file.",
+};
+
+export const aiVoiceover = {
+  path: "/ai-voiceover",
+  name: "AI Voiceover",
+  heading: "AI Voiceover Generator",
+  title: "AI Voiceover Generator for Video | DubbingNow",
+  description:
+    "Add AI voiceover to any video online. Upload an MP4 or MOV, paste your narration script, and download a narrated MP4 plus a separate WAV audio track.",
+};
+
+// Seed Audio tools use Auth0 authentication, D1 credit billing, and R2 direct upload in production.
+export const seedToolsEnabled = true;
+export const separationPagesEnabled = false;
+export const seedToolPages = !seedToolsEnabled
+  ? []
+  : separationPagesEnabled
+    ? [musicRemoval, audioSeparation, translateVideo]
+    : [translateVideo];
+
 export const commonFaqs: [string, string][] = [
   [
     "How do I dub a video into another language?",
-    "Choose a clear recording with one speaker, select the source and target languages, and start dubbing. The workflow transcribes and translates the narration, generates a preset or cloned voice, and aligns the new audio. Review the result on the same page before downloading it.",
+    "Choose a clear recording with up to four speakers, select the source and target languages, and start dubbing. The workflow transcribes and translates the narration, generates a preset or cloned voice, and aligns the new audio. Review the result on the same page before downloading it.",
   ],
   [
     "Do I need an account to get started?",
@@ -185,7 +244,7 @@ export const commonFaqs: [string, string][] = [
   ],
   [
     "Can I dub a video with multiple speakers?",
-    "No. DubbingNow supports clear recordings with one speaker. Multi-speaker interviews, group conversations, and overlapping speech are not supported. Choose a solo narration or prepare a separate single-narrator recording before uploading.",
+    "Yes. Up to four speakers can take turns. Avoid overlapping voices. In clone mode, each speaker needs a clean 10–30 second passage or their lines use a preset voice.",
   ],
   [
     "What can I try for free?",
@@ -197,6 +256,6 @@ export const commonFaqs: [string, string][] = [
   ],
   [
     "What happens to my uploaded files?",
-    "Original videos stay on your device; only the audio needed for dubbing is uploaded to private storage and sent for processing. Results are available for 24 hours after completion, with time-limited download links. Download the result before it expires. See the privacy notice for the full retention and provider details.",
+    "Original videos stay on your device; only the audio needed for dubbing is uploaded to private storage and sent for processing. Results are available for 30 days after completion, with time-limited download links. Download the result before it expires. See the privacy notice for the full retention and provider details.",
   ],
 ];

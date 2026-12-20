@@ -28,7 +28,8 @@ const SESSION_KEY = "dubbingnow.session.v1";
 export class HttpDubbingApi implements DubbingApi {
   readonly mode = "live" as const;
   private session: Session | null = null;
-  private sessionPromise: Promise<Session> | null = null;
+  private sessionPromise: Promise<Session | null> | null = null;
+  private guestPromise: Promise<Session> | null = null;
   constructor(
     private baseUrl: string,
     private identity: IdentityBridge = auth0Identity,
@@ -40,13 +41,30 @@ export class HttpDubbingApi implements DubbingApi {
     path: string,
     init: RequestInit = {},
     authorized = true,
+    audio = false,
   ): Promise<T> {
-    const session = authorized
+    let session = authorized
       ? await this.getSession(init.signal || undefined)
       : null;
+    if (authorized && !session) {
+      if (path !== "/guest/verify" && path !== "/speech")
+        throw new ApiError(
+          "UNAUTHORIZED",
+          "Sign in or verify your free trial.",
+          false,
+          401,
+        );
+      this.guestPromise ??= this.createGuest(init.signal || undefined).finally(
+        () => {
+          this.guestPromise = null;
+        },
+      );
+      session = await this.guestPromise;
+    }
     const headers = new Headers(init.headers);
     if (init.body) headers.set("Content-Type", "application/json");
     if (session) headers.set("Authorization", `Bearer ${session.token}`);
+    const timeout = AbortSignal.timeout(audio ? 100_000 : 30_000);
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}/v1${path}`, {
@@ -54,9 +72,7 @@ export class HttpDubbingApi implements DubbingApi {
         headers,
         cache: "no-store",
         credentials: "omit",
-        signal: init.signal
-          ? AbortSignal.any([init.signal, AbortSignal.timeout(30_000)])
-          : AbortSignal.timeout(30_000),
+        signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
       });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
@@ -65,6 +81,14 @@ export class HttpDubbingApi implements DubbingApi {
         "We couldn’t reach the dubbing service. Check your connection and try again.",
         true,
       );
+    }
+    if (audio && response.ok) {
+      if (response.headers.get("Content-Type")?.split(";")[0] !== "audio/wav")
+        throw new ApiError(
+          "PROCESSING_FAILED",
+          "The speech service returned an unexpected format.",
+        );
+      return (await response.blob()) as T;
     }
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -92,14 +116,14 @@ export class HttpDubbingApi implements DubbingApi {
     return body as T;
   }
 
-  async getSession(signal?: AbortSignal): Promise<Session> {
+  async getSession(signal?: AbortSignal): Promise<Session | null> {
     if (this.sessionPromise) return this.sessionPromise;
     this.sessionPromise = this.restoreSession(signal).finally(() => {
       this.sessionPromise = null;
     });
     return this.sessionPromise;
   }
-  private async restoreSession(signal?: AbortSignal): Promise<Session> {
+  private async restoreSession(signal?: AbortSignal): Promise<Session | null> {
     const identity = await this.identity.getToken();
     if (identity) {
       const user =
@@ -128,16 +152,43 @@ export class HttpDubbingApi implements DubbingApi {
       localStorage.removeItem(SESSION_KEY);
     }
     if (saved?.token && !saved.user) {
-      if (Date.parse(saved.expiresAt) <= Date.now())
+      const localDevelopment =
+        process.env.NODE_ENV === "development" &&
+        this.baseUrl === "" &&
+        typeof window !== "undefined" &&
+        ["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname);
+      const expired = Date.parse(saved.expiresAt) <= Date.now();
+      if (expired && !localDevelopment)
         throw new ApiError(
           "UNAUTHORIZED",
           "Your guest session has expired. Sign in or contact support to recover it.",
           false,
           401,
         );
-      this.session = { ...saved, user: null };
-      return this.session;
+      if (!localDevelopment) {
+        this.session = { ...saved, user: null };
+        return this.session;
+      }
+      if (!expired) {
+        // A local database change can invalidate a cached guest before its client expiry.
+        try {
+          await this.request<Quota>(
+            "/quota",
+            { signal, headers: { Authorization: `Bearer ${saved.token}` } },
+            false,
+          );
+          this.session = { ...saved, user: null };
+          return this.session;
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.code !== "UNAUTHORIZED")
+            throw error;
+        }
+      }
+      localStorage.removeItem(SESSION_KEY);
     }
+    return null;
+  }
+  private async createGuest(signal?: AbortSignal) {
     const guest = await this.request<Session>(
       "/sessions",
       { method: "POST", body: "{}", signal },
@@ -214,6 +265,17 @@ export class HttpDubbingApi implements DubbingApi {
       method: "PUT",
       body: JSON.stringify(input),
     });
+  }
+  generateSpeech(
+    input: import("../speech").SpeechRequest,
+    signal?: AbortSignal,
+  ) {
+    return this.request<Blob>(
+      "/speech",
+      { method: "POST", body: JSON.stringify(input), signal },
+      true,
+      true,
+    );
   }
   getCapabilities(signal?: AbortSignal) {
     return this.request<Capabilities>("/capabilities", { signal }, false);

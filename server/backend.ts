@@ -4,11 +4,12 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { z } from "zod";
 import { languages } from "../lib/catalog";
-import type { Job, JobResult, QuoteRequest } from "../lib/api/types";
+import { isFishPresetVoice, presetVoiceIds } from "../lib/preset-voices";
+import type { Job, QuoteRequest } from "../lib/api/types";
 import { loadConfig, type ServerConfig } from "./config";
 import { type Actor, type JobRow } from "./store";
 import { createStore, type DataStore } from "./persistence";
-import { PrivateStorage } from "./storage";
+import { PrivateStorage, type StoredJobResult } from "./storage";
 import { BackendError, requireValue } from "./errors";
 import {
   makeIdentityVerifier,
@@ -16,15 +17,25 @@ import {
   type VerifyIdentity,
   type VerifyHuman,
 } from "./auth";
+import { speechAccess, speechBody, generateSpeech } from "./speech";
 import * as v from "./validation";
 import { diskReady } from "./health";
 import { dispatchJob } from "./job-dispatch";
+import {
+  buildBillingPlans,
+  createSubotizCheckoutSession,
+  getPaidPlan,
+  getSubotizPriceId,
+  parseSubotizWebhookEvent,
+  verifySubotizWebhookSignature,
+} from "./billing/subotiz";
 export class Backend {
   readonly storage: PrivateStorage;
   private verifyIdentity: VerifyIdentity;
   private verifyHuman: VerifyHuman;
   private ready: (input: QuoteRequest) => boolean;
   private enqueueJob?: (jobId: string) => Promise<void>;
+  private billingFetch: typeof fetch;
   constructor(
     readonly config: ServerConfig,
     readonly store: DataStore,
@@ -34,12 +45,14 @@ export class Backend {
       providerReady?: () => boolean;
       storage?: PrivateStorage;
       dispatchJob?: (jobId: string) => Promise<void>;
+      billingFetch?: typeof fetch;
     } = {},
   ) {
     this.storage = options.storage || new PrivateStorage(config, store);
     this.enqueueJob =
       options.dispatchJob ||
       (config.jobExecution === "vercel-queue" ? dispatchJob : undefined);
+    this.billingFetch = options.billingFetch || fetch;
     this.verifyIdentity =
       options.verifyIdentity || makeIdentityVerifier(config);
     this.verifyHuman = options.verifyHuman || makeHumanVerifier(config);
@@ -47,6 +60,7 @@ export class Backend {
       options.providerReady ||
       ((input) =>
         !!config.googleKey &&
+        (!isFishPresetVoice(input.presetVoice) || !!config.fishKey) &&
         (input.voiceMode !== "clone" ||
           config.cloneProvider !== "fish" ||
           (!!config.fishKey &&
@@ -66,6 +80,26 @@ export class Backend {
     const token = header.slice(7);
     if (token.startsWith("guest_")) return await this.store.guestByToken(token);
     return await this.store.ensureUser(await this.verifyIdentity(token));
+  }
+  async authenticateUser(request: Request): Promise<Actor> {
+    const header = request.headers.get("authorization");
+    requireValue(
+      header && header.startsWith("Bearer ") && header.length < 8192,
+      "UNAUTHORIZED",
+      "Please sign in to use this tool.",
+      401,
+    );
+    await this.store.rate("auth:" + this.risk(request), 300, 60000);
+    const token = header.slice(7).trim();
+    requireValue(
+      !token.startsWith("guest_"),
+      "UNAUTHORIZED",
+      "Please sign in with an account to use this tool.",
+      401,
+    );
+    const actor = await this.store.ensureUser(await this.verifyIdentity(token));
+    await this.store.requireUser(actor);
+    return actor;
   }
   private ip(request: Request) {
     return this.config.trustProxy
@@ -127,12 +161,23 @@ export class Backend {
     });
   }
   private async view(row: JobRow): Promise<Job> {
-    let result: JobResult | null = row.result ? JSON.parse(row.result) : null;
+    let result: StoredJobResult | null = row.result
+      ? JSON.parse(row.result)
+      : null;
     if (result) {
-      delete (result as JobResult & { _storageKey?: string })._storageKey;
+      const { _storageKey, _timelineLease, ...publicResult } = result;
+      const [exists, segments] = await Promise.all([
+        row.updated + this.config.retentionMs > Date.now()
+          ? this.storage.resultExists(row.id)
+          : Promise.resolve(false),
+        _timelineLease
+          ? this.storage
+              .readTimeline(row.id, _timelineLease)
+              .catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
       requireValue(
-        row.updated + this.config.retentionMs > Date.now() &&
-          (await this.storage.resultExists(row.id)),
+        exists,
         "RESULT_EXPIRED",
         "This result has expired. Create a new recording.",
         410,
@@ -144,7 +189,8 @@ export class Backend {
         expiresAt: new Date(Date.now() + 900000).toISOString(),
       };
       result = {
-        ...result,
+        ...publicResult,
+        ...(segments ? { segments } : {}),
         preview: asset,
         download: { ...asset, url: asset.url + "&download=1" },
       };
@@ -157,6 +203,12 @@ export class Backend {
       updatedAt: new Date(row.updated).toISOString(),
       pollAfterMs: 1000,
       cacheHit: false,
+      released:
+        row.status === "failed" && row.settled
+          ? row.kind === "user"
+            ? { kind: "credits", credits: row.credits }
+            : { kind: "trial" }
+          : undefined,
       result,
       error: row.error ? JSON.parse(row.error) : null,
     };
@@ -257,6 +309,9 @@ export class Backend {
     }
     if (path === "capabilities" && method === "GET")
       return this.response({
+        speech: speechAccess(this.config),
+        presetVoices: presetVoiceIds,
+        fishPresetVoices: !!this.config.fishKey,
         languages: languages.map((l) => ({
           code: l.code,
           name: l.name,
@@ -264,7 +319,7 @@ export class Backend {
           supportsTarget: true,
         })),
         maxFileBytes: this.config.maxFileBytes,
-        maxSpeakers: this.config.maxSpeakers ?? 8,
+        maxSpeakers: this.config.maxSpeakers ?? 4,
         acceptedContentTypes: ["audio/mp4", "audio/mpeg", "audio/wav"],
         voiceCloning: {
           enabled:
@@ -284,33 +339,12 @@ export class Backend {
     if (path === "billing/policy" && method === "GET")
       return this.response(await this.store.policy());
     if (path === "billing/plans" && method === "GET")
-      // At 10 standard credits per minute, 200 and 600 credits provide 20 and 60 minutes at $0.82–$0.95 per minute to align with market pricing and cover costs.
-      return this.response([
-        {
-          id: "free",
-          name: "Free",
-          amountMinor: 0,
-          currency: "USD",
-          includedCredits: (await this.store.policy()).signupCredits,
-          available: true,
-        },
-        {
-          id: "creator",
-          name: "Creator",
-          amountMinor: 1900,
-          currency: "USD",
-          includedCredits: 200,
-          available: true,
-        },
-        {
-          id: "studio",
-          name: "Studio",
-          amountMinor: 4900,
-          currency: "USD",
-          includedCredits: 600,
-          available: true,
-        },
-      ]);
+      return this.response(
+        buildBillingPlans(
+          this.config,
+          (await this.store.policy()).signupCredits,
+        ),
+      );
     if (path === "sessions" && method === "POST") {
       await this.json(request, v.emptyBody);
       const risk = this.risk(request);
@@ -344,6 +378,24 @@ export class Backend {
     const actor = await this.actor(request);
     await this.store.rate("api:" + actor.id, 180, 60000);
     await this.store.recoverExpiredJobs();
+    if (path === "speech" && method === "POST") {
+      const access = speechAccess(this.config);
+      requireValue(
+        actor.kind === "user" || access.guest,
+        "UNAUTHORIZED",
+        "Sign in to generate speech.",
+        401,
+      );
+      const input = await this.json(request, speechBody);
+      requireValue(
+        isFishPresetVoice(input.voice) ? access.fish : access.gemini,
+        "SERVICE_UNAVAILABLE",
+        "This voice provider is unavailable. Choose another voice.",
+        503,
+      );
+      await this.store.rate("speech:" + actor.id, 10, 3600000);
+      return generateSpeech(this.config, input, request.signal);
+    }
     if (path === "jobs" && method === "GET") {
       const page = await this.store.jobPage(
         actor,
@@ -429,10 +481,14 @@ export class Backend {
     }
     if (path === "jobs/quote" && method === "POST") {
       await this.store.rate("quotes:" + actor.id, 60, 3600000);
-      return this.response(
-        await this.store.quote(actor, await this.json(request, v.quoteBody)),
-        201,
+      const input = await this.json(request, v.quoteBody);
+      requireValue(
+        !isFishPresetVoice(input.presetVoice) || !!this.config.fishKey,
+        "SERVICE_UNAVAILABLE",
+        "Fish Audio preset voices are unavailable.",
+        503,
       );
+      return this.response(await this.store.quote(actor, input), 201);
     }
     if (path === "jobs" && method === "POST") {
       const input = await this.json(request, v.jobBody);
@@ -526,11 +582,47 @@ export class Backend {
         ),
       );
     if (path === "billing/checkout" && method === "POST") {
-      await this.store.requireUser(actor);
-      throw new BackendError(
-        "SERVICE_UNAVAILABLE",
-        "Credit purchases are not enabled yet.",
-        503,
+      const user = await this.store.requireUser(actor);
+      const body = await this.json(request, v.checkoutBody);
+      const plan = getPaidPlan(body.planId);
+      const priceId = getSubotizPriceId(this.config, plan.id);
+      if (!this.config.subotizApiKey?.trim() || !priceId) {
+        throw new BackendError(
+          "SERVICE_UNAVAILABLE",
+          "Credit purchases are not enabled yet.",
+          503,
+        );
+      }
+      const checkoutId = randomUUID();
+      const baseOrigin = this.config.origin.replace(/\/$/, "");
+      const session = await createSubotizCheckoutSession(
+        this.config,
+        {
+          orderId: checkoutId,
+          payerId: actor.id,
+          email: user.email,
+          priceId,
+          returnUrl: `${baseOrigin}/billing/return?checkout_id=${encodeURIComponent(checkoutId)}`,
+          cancelUrl: `${baseOrigin}/pricing?cancelled=1`,
+        },
+        this.billingFetch,
+      );
+      await this.store.createCheckout(actor, {
+        id: checkoutId,
+        planId: plan.id,
+        provider: "subotiz",
+        providerSessionId: session.sessionId,
+        amountMinor: plan.amountMinor,
+        currency: plan.currency,
+        expiresAt: session.expiresAt,
+      });
+      return this.response(
+        {
+          id: checkoutId,
+          url: session.url,
+          expiresAt: session.expiresAt,
+        },
+        201,
       );
     }
     if (
@@ -540,17 +632,92 @@ export class Backend {
       method === "GET"
     ) {
       await this.store.requireUser(actor);
-      throw new BackendError(
-        "CHECKOUT_EXPIRED",
-        "No active checkout was found.",
-        410,
-      );
+      return this.response(await this.store.getCheckout(actor, segments[2]));
     }
     throw new BackendError(
       "INVALID_REQUEST",
       "API route or method not found.",
       404,
     );
+  }
+  async handleSubotizWebhook(request: Request): Promise<Response> {
+    const rawBody = await request.text();
+    const parsed = parseSubotizWebhookEvent(rawBody);
+    if (parsed?.type === "check_callback_url") {
+      return Response.json({ ok: true }, { status: 200 });
+    }
+    const secrets = [
+      this.config.subotizApiKey || "",
+      this.config.subotizPreviousApiKey || "",
+    ].filter(Boolean);
+    if (
+      !verifySubotizWebhookSignature(
+        rawBody,
+        request.headers.get("x-timestamp"),
+        request.headers.get("x-signature"),
+        secrets,
+      )
+    ) {
+      return Response.json(
+        { error: { code: "UNAUTHORIZED", message: "Invalid webhook signature." } },
+        { status: 401 },
+      );
+    }
+    if (!parsed || !parsed.id) {
+      return Response.json(
+        { error: { code: "INVALID_REQUEST", message: "Invalid webhook payload." } },
+        { status: 400 },
+      );
+    }
+    const str = (key: string) => {
+      const value = parsed.data[key];
+      return typeof value === "string" && value.trim() ? value.trim() : undefined;
+    };
+    // One-time Subotiz invoices can carry "0" instead of an absent subscription ID.
+    const rawSubscriptionId = str("subscription_id");
+    const subscriptionId = rawSubscriptionId === "0" ? undefined : rawSubscriptionId;
+    if (parsed.type === "v2.invoice.paid") {
+      const result = await this.store.applyPaidInvoiceWebhook({
+        eventId: parsed.id,
+        eventType: parsed.type,
+        provider: "subotiz",
+        orderId: str("order_id"),
+        subscriptionId,
+        customerId: str("customer_id"),
+        cycleStart: str("cycle_start"),
+        cycleEnd: str("cycle_end"),
+        planCredits: (planId) => {
+          try {
+            const p = getPaidPlan(planId as "starter_pack" | "creator" | "studio");
+            return { name: p.name, credits: p.includedCredits };
+          } catch {
+            return null;
+          }
+        },
+      });
+      return Response.json({ ok: true, ...result }, { status: 200 });
+    }
+    if (
+      parsed.type === "v2.subscription.canceled" ||
+      parsed.type === "v2.invoice.payment_failed" ||
+      parsed.type === "v2.invoice.refunded"
+    ) {
+      const status =
+        parsed.type === "v2.subscription.canceled"
+          ? "canceled"
+          : parsed.type === "v2.invoice.payment_failed"
+            ? "past_due"
+            : undefined;
+      const result = await this.store.recordBillingLifecycleWebhook({
+        eventId: parsed.id,
+        eventType: parsed.type,
+        provider: "subotiz",
+        subscriptionId,
+        status,
+      });
+      return Response.json({ ok: true, ...result }, { status: 200 });
+    }
+    return Response.json({ ok: true, ignored: true }, { status: 200 });
   }
   private async fileResult(request: Request, id: string, token: string | null) {
     const attachment =

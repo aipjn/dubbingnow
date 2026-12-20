@@ -218,3 +218,18 @@ test("competing Fish provider instances cannot allocate two voice slots", async 
     await f.close();
   }
 });
+
+test("Fish streamed WAV downloads have real lengths and unchanged samples", async () => {
+  const wav = Buffer.concat([wavHeader(100), Buffer.alloc(200, 17)]);
+  const streamed = Buffer.from(wav);
+  streamed.writeUInt32LE(0xffffff24, 4);
+  streamed.writeUInt32LE(0xffffff00, 40);
+  const speak = (bytes: Buffer) =>
+    new FishVoice(
+      { dataDir: tmpdir(), fishKey: "test" } as ServerConfig,
+      async () => new Response(new Uint8Array(bytes)),
+    ).speak("Hola.", "preset", signal());
+  assert.deepEqual(await speak(streamed), wav);
+  assert.deepEqual(await speak(wav), wav);
+  await assert.rejects(speak(streamed.subarray(0, -1)), /incomplete audio/);
+});

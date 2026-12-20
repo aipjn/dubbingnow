@@ -23,3 +23,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 301 重定向用于 URL 迁移；不能用它替代 Title、H1 核心词等非 URL 项目的数据观察。
 - 字号、间距、布局和交互调整应保留锁定区内容；不能因界面重构顺带改动 URL、页面主词、Title／H1 核心词或 canonical。
 - 谨慎区的等待周期从修改正式发布之日计算，不以本地编辑日期计算。
+
+## 生产 UI 洁净度红线（上线必检）
+
+- **严禁开发/测试/调试控件泄露到生产环境**：任何 fixture 开关（如 `Use fixed test video/audio`）、`Flow preview`、`Local demo`、`Live API · Charges may apply`、调试面板或未完工功能入口，必须同时满足：
+  1. 在代码层强制受 `process.env.NODE_ENV === "development"` 门禁控制（不能仅依赖可选 `NEXT_PUBLIC_*` 环境变量）；
+  2. 生产构建（`NODE_ENV=production`）静态 HTML 与客户端渲染中完全不可见且不可通过 URL 参数（如 `?fixture=1`）激活；
+  3. 生产页面严禁残留 `"opening soon"` / 占位邮箱 / 内部研发术语等草稿文案。
+- 每次发版前必须运行 `npm run typecheck && npm test && npm run build`，并确认生产页面无开发调试文案泄露。
+- **生产发版频次红线**：正式环境每天最多上线 **3 次**，改动优先在本地或 `staging.dubbingnow.com` 合并测完再批量发生产。
+
+## Staging 测试环境物理隔离红线
+
+- 严禁拿生产站（`dubbingnow.com`）长期挂载沙箱支付 Key 或测试数据调试；测试统一走独立子域名 `staging.dubbingnow.com` + 独立 Vercel 项目（`dubbingnow-staging`）+ 独立 Cloudflare D1 测试库（`dubbingnow-staging-db`）。
+- Staging 环境必须自动输出 `robots.txt: Disallow: /` 与 `X-Robots-Tag: noindex, nofollow` 响应头，严禁被搜索引擎收录。
+- **PostHog 标配红线**：上线必须接入 PostHog（`NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST`），覆盖核心漏斗事件（`tool_started` / `tool_completed` / `tool_failed` / `result_downloaded` / `signup_completed` / `checkout_started` / `payment_succeeded`）；Staging/本地严禁污染生产项目，且埋点失败不得阻塞主流程。
+- 严禁在输出、日志、文档或 Git 中打印/提交任何 API Key / Token 明文。
+- 完整跨站工程标准见 `/Users/h0270/Documents/Obsidian Vault/04-跨站工程底座与技术规范.md`。

@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getApi } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
-import type { CreditEntry, Quota, JobHistory } from "@/lib/api/types";
+import type { CreditEntry, Quota } from "@/lib/api/types";
 import { useAccount } from "./provider";
+
 export function AccountDashboard() {
   const {
       session,
@@ -17,28 +18,23 @@ export function AccountDashboard() {
     } = useAccount(),
     router = useRouter();
   const [quota, setQuota] = useState<Quota | null>(null),
-    [jobs, setJobs] = useState<JobHistory>({ items: [], nextCursor: null }),
     [entries, setEntries] = useState<CreditEntry[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [name, setName] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+
   useEffect(() => {
     if (!session?.user) return;
     setName(session.user.displayName);
     let alive = true;
-    Promise.all([
-      getApi().getQuota(),
-      getApi().getCreditHistory(),
-      getApi().listJobs(),
-    ])
-      .then(([balance, history, tasks]) => {
+    Promise.all([getApi().getQuota(), getApi().getCreditHistory()])
+      .then(([balance, history]) => {
         if (alive) {
           setQuota(balance);
           setEntries(history.items);
           setCursor(history.nextCursor);
-          setJobs(tasks);
         }
       })
       .catch((err) => {
@@ -48,6 +44,7 @@ export function AccountDashboard() {
       alive = false;
     };
   }, [session?.user?.id]);
+
   async function action(operation: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -60,6 +57,7 @@ export function AccountDashboard() {
       setBusy(false);
     }
   }
+
   if (loading) return <p role="status">Loading your account…</p>;
   if (sessionError)
     return (
@@ -85,6 +83,7 @@ export function AccountDashboard() {
         </div>
       </div>
     );
+
   return (
     <div className="account-dashboard">
       <div className="account-summary">
@@ -109,6 +108,9 @@ export function AccountDashboard() {
           <div className="account-actions">
             <Link className="button button-dark" href="/#dubbing-tool">
               Start dubbing →
+            </Link>
+            <Link className="button button-light" href="/history">
+              Recordings & history
             </Link>
             {session.user.role === "admin" && (
               <Link className="button button-light" href="/admin">
@@ -136,7 +138,8 @@ export function AccountDashboard() {
           onSubmit={(event) => {
             event.preventDefault();
             void action(async () => {
-              await getApi().updateProfile({ displayName: name });
+              if (!name.trim()) throw new Error("Enter a display name.");
+              await getApi().updateProfile({ displayName: name.trim() });
               await refresh();
               setNotice("Your profile is updated.");
             });
@@ -174,68 +177,6 @@ export function AccountDashboard() {
           {notice}
         </p>
       )}
-      <section className="account-card">
-        <h2>Recordings</h2>
-        <p>
-          Results are available for 24 hours after completion. Open a recording
-          to refresh its download link.
-        </p>
-        <div className="account-table-wrap">
-          <table className="account-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Language</th>
-                <th>Status</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.items.map((job) => (
-                <tr key={job.id}>
-                  <td>{new Date(job.createdAt).toLocaleString()}</td>
-                  <td>{job.targetLanguage.toUpperCase()}</td>
-                  <td>{job.status}</td>
-                  <td>
-                    {job.resultAvailable ||
-                    !["completed", "failed", "cancelled"].includes(
-                      job.status,
-                    ) ? (
-                      <Link
-                        href={`/audio-dubbing?job=${encodeURIComponent(job.id)}`}
-                      >
-                        Open recording
-                      </Link>
-                    ) : job.status === "completed" ? (
-                      "Result expired"
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!jobs.items.length && <p>No recordings yet.</p>}
-        {jobs.nextCursor && (
-          <button
-            className="button button-light"
-            disabled={busy}
-            onClick={() =>
-              void action(async () => {
-                const next = await getApi().listJobs(jobs.nextCursor!);
-                setJobs((current) => ({
-                  items: [...current.items, ...next.items],
-                  nextCursor: next.nextCursor,
-                }));
-              })
-            }
-          >
-            Load more recordings
-          </button>
-        )}
-      </section>
       <section className="account-card">
         <h2>Credit history</h2>
         <p>

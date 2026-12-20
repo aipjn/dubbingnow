@@ -9,6 +9,10 @@ import {
 import { getApi } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import type { ApiErrorCode, BillingPolicy, Session } from "@/lib/api/types";
+import {
+  isFixedDubbingFixture,
+  useFixedDubbingFixture,
+} from "@/lib/workbench-mode";
 type AccountContext = {
   session: Session | null;
   policy: BillingPolicy | null;
@@ -20,6 +24,7 @@ type AccountContext = {
 };
 const Context = createContext<AccountContext | null>(null);
 export function AccountProvider({ children }: { children: React.ReactNode }) {
+  const fixedFixture = useFixedDubbingFixture();
   const [session, setSession] = useState<Session | null>(null),
     [policy, setPolicy] = useState<BillingPolicy | null>(null),
     [loading, setLoading] = useState(true),
@@ -44,8 +49,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
   useEffect(() => {
-    void refresh().catch(() => {});
-  }, [refresh]);
+    if (!isFixedDubbingFixture()) void refresh().catch(() => {});
+  }, [refresh, fixedFixture]);
   const logout = useCallback(async () => {
     await getApi().logout();
     await refresh();

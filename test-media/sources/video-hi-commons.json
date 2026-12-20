@@ -1,0 +1,126 @@
+{
+  "pageid": 84767775,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Krishna speaking Hindi.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 24581186,
+      "width": 1920,
+      "height": 1080,
+      "duration": 101.09700000000001,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7a/WIKITONGUES-_Krishna_speaking_Hindi.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Krishna_speaking_Hindi.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=84767775",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2019-12-09 19:54:49",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Krishna speaking Hindi",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Media from YouTube|Wikitongues videos in Hindi",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "This video was recorded by Teddy Nee in Taoyuan City, Taiwan. Hindi is a standardized form of the Khariboli dialect of Hindustani, and has become the lingua franca of the Hindi belt, a linguistic region of northern central India comprised of a Hindi dialect continuum. The term 'Hindi' in reference to a linguistic group has a broad and narrow meaning in census data, and is sometimes used to refer to speakers of dialects outside of the standard Hindi form. Hindi is closely related to and mutually intelligible with Urdu, another standardized form of the Khariboli dialect of Hindustani, but sometimes their dissimilarities are emphasized by their speakers due to demographic differences.\n<p>Hindi is spoken by over 120 million speakers internationally. As a Hindustani language, it belongs to the Central Zone within the Indo-Iranian branch of the Indo-European language family.\n</p><p>Help us caption &amp; translate this video!\n</p>\n<a rel=\"nofollow\" class=\"external free\" href=\"https://amara.org/v/CZSKL/\">https://amara.org/v/CZSKL/</a>",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2019-11-29",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "<bdi lang=\"en\" dir=\"ltr\"><a href=\"//commons.wikimedia.org/wiki/Commons:YouTube_files\" title=\"Commons:YouTube files\">YouTube</a>: <a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/watch?v=YGaGz7t8Ov4\"><bdi lang=\"\">https://www.youtube.com/watch?v=YGaGz7t8Ov4</bdi></a> – View/save archived versions on <a rel=\"nofollow\" class=\"external text\" href=\"https://web.archive.org/web/*/https://www.youtube.com/watch?v=YGaGz7t8Ov4\">archive.org</a></bdi>",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "Wikitongues, Teddy Nee",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY-SA 4.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution-Share Alike 4.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-sa-4.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7a/WIKITONGUES-_Krishna_speaking_Hindi.webm/WIKITONGUES-_Krishna_speaking_Hindi.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 426,
+          "height": 240,
+          "bandwidth": 196768
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7a/WIKITONGUES-_Krishna_speaking_Hindi.webm/WIKITONGUES-_Krishna_speaking_Hindi.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 640,
+          "height": 360,
+          "bandwidth": 966288
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7a/WIKITONGUES-_Krishna_speaking_Hindi.webm/WIKITONGUES-_Krishna_speaking_Hindi.webm.480p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "480p.vp9.webm",
+          "width": 854,
+          "height": 480,
+          "bandwidth": 387344
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7a/WIKITONGUES-_Krishna_speaking_Hindi.webm/WIKITONGUES-_Krishna_speaking_Hindi.webm.1080p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "1080p.vp9.webm",
+          "width": 1920,
+          "height": 1080,
+          "bandwidth": 1226744
+        }
+      ]
+    }
+  ]
+}

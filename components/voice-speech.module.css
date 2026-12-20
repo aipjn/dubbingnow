@@ -1,0 +1,132 @@
+.panel {
+  margin: auto;
+  width: min(520px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 20px 80px #09211935;
+  overflow-wrap: anywhere;
+}
+.panel::backdrop {
+  background: #0d2c2380;
+}
+.panel header,
+.panel label,
+.result div,
+.result a,
+.panel button,
+.icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.panel header {
+  margin-bottom: 22px;
+}
+.panel h2 {
+  font:
+    700 21px/1.35 Arial,
+    sans-serif;
+  letter-spacing: normal;
+  margin: 0;
+}
+.panel p,
+.panel label span {
+  font:
+    400 14px/1.5 Arial,
+    sans-serif;
+  color: #53695e;
+  margin: 4px 0;
+}
+.icon,
+.panel .close,
+.panel .submit {
+  justify-content: center;
+  border: 0;
+  border-radius: 11px;
+}
+.icon {
+  background: #e7f2ea;
+  min-width: 44px;
+  height: 44px;
+  color: #276044;
+}
+.panel .close {
+  margin-left: auto;
+  align-self: start;
+  padding: 7px;
+  background: #f4f7f5;
+}
+.panel label,
+.result div {
+  justify-content: space-between;
+  font-weight: 650;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.panel textarea {
+  display: block;
+  width: 100%;
+  height: clamp(104px, 22dvh, 185px);
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #b9cdbf;
+  border-radius: 11px;
+  font:
+    400 16px/1.55 Arial,
+    sans-serif;
+  margin: 6px 0 10px;
+}
+.panel textarea:focus {
+  outline: 2px solid #458161;
+  outline-offset: 1px;
+}
+.panel .submit {
+  width: 100%;
+  min-height: 46px;
+  background: #23573f;
+  color: white;
+  margin-top: 16px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.panel .submit:enabled:hover {
+  background: #18432f;
+}
+.panel .warning {
+  color: #a93d20;
+}
+.result {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.result a {
+  color: #176244;
+  gap: 6px;
+  padding: 4px 0;
+}
+.result audio {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.speed {
+  margin: 12px 0;
+}
+.speed select {
+  color: inherit;
+  background: white;
+  border: 1px solid #b9cdbf;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font:
+    500 16px/1.4 Arial,
+    sans-serif;
+  min-width: 148px;
+}

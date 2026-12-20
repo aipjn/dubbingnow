@@ -7,6 +7,20 @@ async function handle(
   request: Request,
   context: { params: Promise<{ path: string[] }> },
 ) {
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_WORKBENCH_MODE === "flow"
+  )
+    return Response.json(
+      {
+        error: {
+          code: "SERVICE_UNAVAILABLE",
+          message: "Live endpoints are disabled in flow preview.",
+          retryable: false,
+        },
+      },
+      { status: 503 },
+    );
   try {
     return await getBackend().handle(request, (await context.params).path);
   } catch {

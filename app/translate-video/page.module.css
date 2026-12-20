@@ -1,0 +1,35 @@
+.guide {
+  padding-block: 20px 70px;
+}
+
+.guide a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.steps {
+  display: grid;
+  gap: 12px;
+  padding-left: 1.4rem;
+  list-style: decimal;
+}
+
+.languages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+.guide section {
+  scroll-margin-top: 6rem;
+}
+
+.faq details {
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+
+.faq summary {
+  cursor: pointer;
+  font-weight: 650;
+}

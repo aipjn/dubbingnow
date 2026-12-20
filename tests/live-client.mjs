@@ -204,7 +204,6 @@ try {
   await expect(
     page.getByRole("link", { name: "Download recording" }),
   ).toHaveAttribute("href", "/demo/spanish.wav");
-  await page.getByRole("button", { name: "Refresh links" }).click();
   await page.reload();
   await expect(
     page.getByRole("link", { name: "Download recording" }),

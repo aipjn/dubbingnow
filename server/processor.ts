@@ -1,14 +1,15 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { QuoteRequest, JobResult } from "../lib/api/types";
+import type { QuoteRequest } from "../lib/api/types";
 import { type JobRow } from "./store";
 import type { DataStore } from "./persistence";
-import { PrivateStorage } from "./storage";
+import { PrivateStorage, type StoredJobResult } from "./storage";
 import type { SpeechProvider } from "./providers/google";
 import { speechProvider } from "./providers";
 import { BackendError } from "./errors";
 import { dubRecording, type PipelineReport } from "./dubbing-pipeline";
 import { PipelineMetrics } from "./pipeline-metrics";
+import { presetVoiceName } from "./preset-voice-catalog";
 export class Processor {
   constructor(
     readonly store: DataStore,
@@ -49,6 +50,7 @@ export class Processor {
     );
     let dir: string | undefined,
       published: string | undefined,
+      timelinePublished = false,
       report: PipelineReport | undefined;
     let outcome = "failed";
     try {
@@ -69,10 +71,10 @@ export class Processor {
       const result = await dubRecording(
         config,
         this.provider ||
-          speechProvider(config, input.voiceMode || "preset", metrics.observe, {
-            owner: row.owner,
-            jobId: row.id,
-          }),
+          speechProvider(
+            config, input.voiceMode || "preset", metrics.observe,
+            { owner: row.owner, jobId: row.id }, input.presetVoice,
+          ),
         {
           source: await this.storage.sourceFile(upload, dir),
           audioDuration: upload.duration!,
@@ -82,6 +84,7 @@ export class Processor {
           targetLanguage: input.targetLanguage,
           tier: input.voiceTier,
           mode: input.voiceMode || "preset",
+          presetVoice: input.presetVoice,
           consentFiles,
           dir,
         },
@@ -94,10 +97,18 @@ export class Processor {
       report = result.report;
       await this.store.stage(row.id, lease, "rendering", 95);
       await metrics.measure("publish", async () => {
+        timelinePublished = true;
+        await this.storage.publishTimeline(
+          row.id,
+          lease,
+          dir!,
+          result.timeline,
+        );
         published = await this.storage.publish(row.id, lease, result.output);
       });
-      const jobResult: JobResult & { _storageKey?: string } = {
+      const jobResult: StoredJobResult = {
         ...(this.storage.r2 ? { _storageKey: published } : {}),
+        _timelineLease: lease,
         mediaType: "audio",
         preview: {
           url: "",
@@ -115,13 +126,21 @@ export class Processor {
         sourceLanguage: result.sourceLanguage,
         targetLanguage: input.targetLanguage,
         speakerCount: result.speakerCount,
+        ...(report.fallbackSpeakers.length
+          ? { fallbackSpeakers: report.fallbackSpeakers }
+          : {}),
         isDemo: false,
         voiceMode: input.voiceMode || "preset",
+        ...(input.presetVoice ? {
+          presetVoice: input.presetVoice,
+          presetVoiceName: presetVoiceName(input.presetVoice),
+        } : {}),
       };
       if (
         !(await this.store.settle(row.id, lease, "completed", jobResult, null))
       ) {
         await this.storage.removeResult(published!);
+        await this.storage.removeTimeline(row.id, lease);
         published = undefined;
         outcome = "lease_lost";
       } else outcome = "completed";
@@ -143,12 +162,15 @@ export class Processor {
       });
       // A database timeout may have committed settlement. Keep the immutable result
       // when its status is uncertain rather than removing a successfully billed result.
-      if (published) {
+      if (published || timelinePublished) {
         const current = await Promise.resolve(
           this.store.get<JobRow>("SELECT * FROM jobs WHERE id=?", row.id),
         ).catch(() => undefined);
-        if (current && current.status !== "completed")
-          await this.storage.removeResult(published);
+        if (current && current.status !== "completed") {
+          if (published) await this.storage.removeResult(published);
+          if (timelinePublished)
+            await this.storage.removeTimeline(row.id, lease);
+        }
       }
     } finally {
       clearInterval(heartbeat);

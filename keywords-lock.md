@@ -11,7 +11,11 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 ## 基线来源与核验范围
 
 - 源码核验日期：2026-10-31；覆盖工作目录中由 `app/sitemap.ts` 枚举的全部 26 个公开页面及 6 个不索引的业务页面。
+- `/auto-dubbing` Title 及全站涉及 `single-speaker` 的 meta description 已按用户明确授权于 2026-12-20 同步更新（保留全部页面主词、URL、H1 与 canonical 不变）。
 - 定价页 H1 和 meta description 单独于 2026-11-09 按订阅定价页源码核验。
+- `/video-translation` 和 `/split-stems` 的 Title、H1、canonical 和 meta description 按 2026-12-05 的本地页面 HTML 记录。
+- `/translate-video`、`/ai-voiceover` 和 `/remove-music-from-video` 的 Title、H1、canonical 和 meta description 按 2026-12-06 的本地页面 HTML 记录。
+- `/audio-separation` 通过 301 重定向到 `/split-stems`，`/video-translation` 于 2026-12-20 按用户明确授权通过 301 重定向合并到 `/translate-video`，`/ai-voiceover` 于 2026-12-20 按用户明确授权下线移除；站点地图仅列出当前活跃页面的 canonical 地址。
 - 关键词承接关系依据现有 URL、Title、H1 和正文主题归纳；辅助表达／意图用于解释既有分工，不代表要求向页面补写该短语。
 - Title、H1 和 canonical 逐页记录有效值。首页 Title 继承 `app/layout.tsx`；H1 中的样式标签和换行合并为可见文本，保留大小写和标点。
 - canonical 以生产域名 `https://dubbingnow.com` 为基准；源码通过 `lib/catalog.ts` 的 `siteUrl` 和根布局的 `metadataBase` 解析相对路径。更换该域名同样属于锁定项变更。
@@ -22,10 +26,13 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 | URL                                   | 页面主词                          | 辅助表达／意图                |
 | ------------------------------------- | --------------------------------- | ----------------------------- |
 | `/`                                   | AI Dubbing Online                 | Dub Videos in Any Language    |
-| `/auto-dubbing`                       | Auto Dubbing                      | Single-Speaker Recordings     |
+| `/auto-dubbing`                       | Auto Dubbing                      | Videos and Audio              |
 | `/ai-video-dubbing`                   | AI Video Dubbing                  | Dub Videos with AI            |
 | `/voice-dubbing`                      | Voice Dubbing                     | Dub Voices in Any Language    |
 | `/audio-dubbing`                      | Audio Dubbing                     | Dub Audio Files Online        |
+| `/translate-video`                    | Translate Video                   | Finished MP4 and separate WAV |
+| `/remove-music-from-video`           | Remove Music From Video           | Keep the Voice                 |
+| `/split-stems`                        | Split Stems                       | Separate Dialogue, Music & Effects |
 | `/languages`                          | Dubbing Languages                 | Video Translation             |
 | `/pricing`                            | AI Dubbing Pricing                | Start Free                    |
 | `/how-to-dub-a-video`                 | How to Dub a Video                | into Another Language         |
@@ -36,7 +43,13 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 | `/privacy`                            | Privacy Notice                    | 隐私说明                      |
 | `/terms`                              | Service Terms                     | 服务条款                      |
 
-首页承接通用在线 AI 配音意图；工具页分别承接自动配音、AI 视频配音、声音配音和音频配音。语言目录负责导航，定价页负责价格意图，教程和博客负责操作与内容准备，品牌、联系和法律页面保留各自用途。正文可以自然提及相关主词，但不得把页面改成另一个页面的主词落地页。
+首页承接通用在线 AI 配音意图。工具落地页分别承接自动配音、AI 视频配音、声音配音、音频配音、一步完成的视频翻译、移除视频配乐、以及对白音乐音效分轨。语言目录负责导航，定价页负责价格意图，教程和博客负责操作与内容准备，品牌、联系和法律页面保留各自用途。正文可以自然提及相关主词，但不得把页面改成另一个页面的主词落地页。
+
+`/split-stems` 的主词为 `split stems`。`audio separator` 用于 H2，达到 30 个引用域后按发布记录与域名数据复核 Title。
+
+`/translate-video` 承接视频翻译成品交付及目标语言的检索意图；`/video-translation` 通过 301 重定向合并至 `/translate-video`。
+
+`/remove-music-from-video` 正式上线后的搜索验收目标为 4 周内获得曝光，主词 `remove music from video` 在 8 周内进入前 50、3 个月内进入前 30。曝光和排名以 Google Search Console 的页面及查询数据核验。
 
 ## 语言页的关键词承接
 
@@ -64,10 +77,13 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 | URL                                   | Title 原文                                                  | H1 可见文本                                      | canonical                                                   |
 | ------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
 | `/`                                   | DubbingNow - AI Dubbing Online, Dub Videos in Any Language  | AI Dubbing Online.                               | `https://dubbingnow.com/`                                   |
-| `/auto-dubbing`                       | Auto Dubbing for Single-Speaker Recordings \| DubbingNow    | Auto Dubbing                                     | `https://dubbingnow.com/auto-dubbing`                       |
+| `/auto-dubbing`                       | Auto Dubbing for Videos and Audio \| DubbingNow             | Auto Dubbing                                     | `https://dubbingnow.com/auto-dubbing`                       |
 | `/ai-video-dubbing`                   | AI Video Dubbing - Dub Videos with AI \| DubbingNow         | AI Video Dubbing                                 | `https://dubbingnow.com/ai-video-dubbing`                   |
 | `/voice-dubbing`                      | Voice Dubbing - Dub Voices in Any Language \| DubbingNow    | Voice Dubbing                                    | `https://dubbingnow.com/voice-dubbing`                      |
 | `/audio-dubbing`                      | Audio Dubbing - Dub Audio Files Online \| DubbingNow        | Audio Dubbing                                    | `https://dubbingnow.com/audio-dubbing`                      |
+| `/translate-video`                    | Translate Video Online — Video Translation in Any Language | Translate Video                                  | `https://dubbingnow.com/translate-video`                    |
+| `/remove-music-from-video`           | Remove Music From Video — Keep the Voice                    | Remove Music From Video                          | `https://dubbingnow.com/remove-music-from-video`           |
+| `/split-stems`                       | Split Stems: Separate Any Audio Into Individual Tracks     | Split Stems                                      | `https://dubbingnow.com/split-stems`                        |
 | `/languages`                          | Dubbing Languages - Explore Video Translation \| DubbingNow | A world of languages.                            | `https://dubbingnow.com/languages`                          |
 | `/pricing`                            | AI Dubbing Pricing - Start Free \| DubbingNow               | AI dubbing pricing and credit plans             | `https://dubbingnow.com/pricing`                            |
 | `/how-to-dub-a-video`                 | How to Dub a Video into Another Language \| DubbingNow      | How to dub a video.                              | `https://dubbingnow.com/how-to-dub-a-video`                 |
@@ -103,32 +119,35 @@ meta description 属于谨慎区。核验日期见「基线来源与核验范围
 
 | URL                                             | meta description 原文                                                                                                                                         |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                             | AI dubbing for clear, single-speaker videos and audio. Translate into 12 languages, choose a cloned or preset voice, and preview your dub online.             |
-| `/auto-dubbing`                                 | Auto dubbing for clear, single-speaker recordings — translate and dub your narration in one workflow.                                                         |
-| `/ai-video-dubbing`                             | AI video dubbing for clear, single-speaker recordings. Translate the narration and bring your video to a new audience.                                        |
-| `/voice-dubbing`                                | Voice dubbing for clear, single-speaker recordings, using a preset voice or a clone of your narrator.                                                         |
-| `/audio-dubbing`                                | Audio dubbing for clear, single-speaker recordings: solo podcasts, lessons, and voice recordings.                                                             |
+| `/`                                             | AI dubbing for videos and audio with up to four speakers. Translate into 12 languages, choose a cloned or preset voice, and preview your dub online.          |
+| `/auto-dubbing`                                 | Auto dubbing for videos and audio with up to four speakers — translate and dub your narration in one workflow.                                                |
+| `/ai-video-dubbing`                             | AI video dubbing for videos with up to four speakers. Translate the narration and bring your video to a new audience.                                         |
+| `/voice-dubbing`                                | Voice dubbing for videos and audio with up to four speakers, using preset voices or clones of your speakers.                                                  |
+| `/audio-dubbing`                                | Audio dubbing for podcasts, lessons, interviews, and voice recordings with up to four speakers.                                                               |
+| `/translate-video`                              | Get a translated MP4 with the original picture and a new audio track, plus a separate WAV download. Preview the result in your browser.                       |
+| `/remove-music-from-video`                     | Remove background music from your video, keep the spoken dialogue, and download a finished MP4 or a separate WAV audio track.                                |
+| `/split-stems`                                 | Separate dialogue, music and sound effects from an audio or video file. Preview each track and download it as a separate WAV file.                            |
 | `/languages`                                    | Explore target languages for AI video and audio dubbing, from Spanish and French to Japanese and Chinese.                                                     |
 | `/pricing`                                      | Compare monthly AI dubbing plans and get 5 minutes of standard dubbing when you create a free account.                                                        |
 | `/how-to-dub-a-video`                           | Learn how to prepare a video, choose a target language, review translated speech, and download an AI dub.                                                     |
 | `/blog`                                         | Practical guides for translating your recordings and reaching audiences in another language.                                                                  |
-| `/blog/preparing-a-video-for-dubbing`           | Prepare clear, single-speaker video for AI dubbing, with practical checks for narration, names, translation, and timing.                                      |
-| `/about`                                        | Translate single-speaker videos and audio with DubbingNow. Learn about voice cloning, preset voices, and supported recording types.                           |
+| `/blog/preparing-a-video-for-dubbing`           | Prepare your video for AI dubbing, with practical checks for narration, multi-speaker clarity, names, translation, and timing.                                |
+| `/about`                                        | Translate videos and audio with up to four speakers using DubbingNow. Learn about voice cloning, preset voices, and supported recording types.                |
 | `/contact`                                      | Contact DubbingNow for help with recordings, credits or data removal.                                                                                         |
 | `/privacy`                                      | How DubbingNow handles recordings, processing providers and account data.                                                                                     |
 | `/terms`                                        | Recording permissions, service limits and credit handling for DubbingNow.                                                                                     |
-| `/languages/english/dub-video-to-english`       | Translate clear, single-speaker video or audio into English with AI dubbing. Choose a preset or cloned voice and review the translated audio online.          |
-| `/languages/spanish/dub-video-to-spanish`       | Spanish dubbing for clear, single-speaker recordings. Translate video to Spanish, choose a cloned or preset voice, and review the translated audio online.    |
-| `/languages/french/dub-video-to-french`         | Translate clear, single-speaker video or audio into French with AI dubbing. Choose a preset or cloned voice and review the translated audio online.           |
-| `/languages/german/dub-video-to-german`         | Translate clear, single-speaker video or audio into German with AI dubbing. Choose a preset or cloned voice and review the translated audio online.           |
-| `/languages/portuguese/dub-video-to-portuguese` | Portuguese dubbing for single-speaker video and audio. Translate narration to Portuguese, review pronunciation and timing, and download the new voice track.  |
-| `/languages/italian/dub-video-to-italian`       | Translate clear, single-speaker video or audio into Italian with AI dubbing. Choose a preset or cloned voice and review the translated audio online.          |
-| `/languages/japanese/dub-video-to-japanese`     | Translate clear, single-speaker video or audio into Japanese with AI dubbing. Choose a preset or cloned voice and review the translated audio online.         |
-| `/languages/korean/dub-video-to-korean`         | Translate clear, single-speaker video or audio into Korean with AI dubbing. Choose a preset or cloned voice and review the translated audio online.           |
-| `/languages/chinese/dub-video-to-chinese`       | Translate clear, single-speaker video or audio into Chinese with AI dubbing. Choose a preset or cloned voice and review the translated audio online.          |
-| `/languages/hindi/dub-video-to-hindi`           | Hindi dubbing for clear, single-speaker recordings. Translate video to Hindi, try a cloned or preset voice, and check names, English terms, and audio timing. |
-| `/languages/arabic/dub-video-to-arabic`         | Translate clear, single-speaker video or audio into Arabic with AI dubbing. Choose a preset or cloned voice and review the translated audio online.           |
-| `/languages/dutch/dub-video-to-dutch`           | Translate clear, single-speaker video or audio into Dutch with AI dubbing. Choose a preset or cloned voice and review the translated audio online.            |
+| `/languages/english/dub-video-to-english`       | Translate video or audio into English with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.        |
+| `/languages/spanish/dub-video-to-spanish`       | Spanish dubbing for videos and audio with up to four speakers. Translate video to Spanish, choose a cloned or preset voice, and review the translated audio online. |
+| `/languages/french/dub-video-to-french`         | Translate video or audio into French with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.         |
+| `/languages/german/dub-video-to-german`         | Translate video or audio into German with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.         |
+| `/languages/portuguese/dub-video-to-portuguese` | Portuguese dubbing for video and audio with up to four speakers. Translate narration to Portuguese, review pronunciation and timing, and download the new voice track. |
+| `/languages/italian/dub-video-to-italian`       | Translate video or audio into Italian with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.        |
+| `/languages/japanese/dub-video-to-japanese`     | Translate video or audio into Japanese with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.       |
+| `/languages/korean/dub-video-to-korean`         | Translate video or audio into Korean with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.         |
+| `/languages/chinese/dub-video-to-chinese`       | Translate video or audio into Chinese with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.        |
+| `/languages/hindi/dub-video-to-hindi`           | Hindi dubbing for videos and audio with up to four speakers. Translate video to Hindi, try a cloned or preset voice, and check names, English terms, and audio timing. |
+| `/languages/arabic/dub-video-to-arabic`         | Translate video or audio into Arabic with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.         |
+| `/languages/dutch/dub-video-to-dutch`           | Translate video or audio into Dutch with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.          |
 
 ## 不承接搜索关键词的业务页面
 

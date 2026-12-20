@@ -1,3 +1,4 @@
+import { AnalyticsSettings } from "@/components/analytics";
 import type { Metadata } from "next";
 import { operatorName, supportEmail } from "@/lib/service-info";
 export const metadata: Metadata = {
@@ -12,9 +13,25 @@ export default function Privacy() {
       <span className="eyebrow">YOUR RECORDINGS, YOUR STORY</span>
       <h1>Privacy notice.</h1>
       <p className="article-lead">
+        Last updated: <time dateTime="2026-12-20">December 20, 2026</time>.{" "}
         {operatorName} processes recordings to translate and generate a new
         voice track. This notice explains how recordings, account information,
-        and processing requests are handled.
+        payment metadata, and processing requests are handled.
+      </p>
+      <h2>Information we collect</h2>
+      <p>
+        When you create an account or use the service, we collect your account
+        email and authentication identifier (via Auth0), task metadata (language
+        selection, duration, status, and credit usage), and basic technical logs
+        needed to operate the service and prevent abuse.
+      </p>
+      <h2>Payment information</h2>
+      <p>
+        Payments are processed securely by our third-party payment providers.
+        DubbingNow does not collect or store full payment card numbers or
+        security codes (CVV). We store only non-sensitive billing metadata such
+        as transaction identifiers, plan or credit pack details, payment status,
+        and invoice records for accounting and customer support.
       </p>
       <h2>Recordings and processing</h2>
       <p>
@@ -35,11 +52,12 @@ export default function Privacy() {
       </p>
       <h2>Storage and removal</h2>
       <p>
-        Source audio is normally removed after 24 hours; audio needed by an
-        active task is kept until that task ends. Results are kept for 24 hours
-        after completion. Download links expire sooner and can be refreshed
-        while the result remains available. Removal depends on the background
-        service running.
+        Source audio is normally removed after 30 days; audio needed by an
+        active task is kept until that task ends. Results include the translated
+        audio, original transcript, and translated script and are kept for 30
+        days after completion. Download links expire sooner and can be
+        refreshed while the result remains available. Removal depends on the
+        background service running.
       </p>
       <p>
         Account information, task records and credit transactions are stored
@@ -55,6 +73,17 @@ export default function Privacy() {
         stores file details without storing the video itself. After refreshing,
         select the same original video to restore your video download.
       </p>
+      <h2 id="analytics">Optional usage analytics</h2>
+      <p>
+        With your permission, PostHog receives public page paths, selected
+        clicks, dubbing settings, processing outcomes and checkout steps.
+        Your browser stores your choice and uses a random identifier for the
+        tab session. PostHog receives network information such as your IP
+        address when connecting. We exclude filenames, recordings, scripts,
+        email addresses, payment identifiers and card details. We do not
+        record your screen. Change your choice here at any time.
+      </p>
+      <AnalyticsSettings />
       <h2>Contact</h2>
       <p>
         {supportEmail ? (

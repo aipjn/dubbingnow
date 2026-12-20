@@ -20,7 +20,8 @@ export default function Guide() {
         </p>
         <h2>How to dub a video with AI</h2>
         <p>
-          Start with a short video that has one clear speaker. Pick the spoken
+          Start with a short video that has clear speech (up to four speakers
+          taking turns). Pick the spoken
           language and one target language, choose a voice, and submit the
           recording. AI transcribes and translates the speech, generates a new
           voice track, and aligns it with the source timeline. Play the preview
@@ -32,7 +33,8 @@ export default function Guide() {
         </h3>
         <p>
           Choose an MP4 or MOV file and play the original before uploading it.
-          Use a clip with one identifiable narrator and clear speech. If you
+          Use a clip with clear, non-overlapping speech (up to four speakers).
+          If you
           have separate microphone tracks, export the one you want to translate.
           A crowd, an interview with overlapping voices, or music at the same
           volume as the speaker can obscure words that affect the translation.
@@ -70,7 +72,7 @@ export default function Guide() {
           >
             Hindi dubbing
           </Link>
-          . To give a single-speaker video another edition for the Americas,
+          . To give a video another edition for the Americas,
           explore{" "}
           <Link
             className="underline"

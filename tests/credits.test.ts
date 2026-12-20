@@ -172,7 +172,7 @@ test("Auth0 access tokens are attached to API requests, renewed, and never persi
   };
   try {
     const session = await api.getSession();
-    assert.equal(session.user?.id, user.id);
+    assert.equal(session?.user?.id, user.id);
     token = "access-token-2";
     await api.getQuota();
     assert.equal(

@@ -8,8 +8,14 @@ import {
   EncodedPacketSink,
   EncodedVideoPacketSource,
   Input,
+  type InputVideoTrack,
+  MP3,
+  MP4,
   Mp4OutputFormat,
   Output,
+  PCM_AUDIO_CODECS,
+  QTFF,
+  WAVE,
   WavOutputFormat,
   canEncodeAudio,
 } from "mediabunny";
@@ -19,11 +25,26 @@ const makeInput = (blob: Blob) =>
   new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
 const basename = (name: string) => name.replace(/\.[^.]+$/, "");
 
-export async function probeAudio(audio: Blob) {
+export async function probeAudio(audio: Blob, expectedContentType?: string) {
   const input = makeInput(audio);
   try {
     const track = await input.getPrimaryAudioTrack();
     if (!track) throw new Error("This recording has no readable audio track.");
+    if (expectedContentType) {
+      const format = await input.getFormat();
+      const codec = await track.getCodec();
+      const matchingFormat =
+        expectedContentType === "audio/wav"
+          ? format === WAVE &&
+            (!codec || (PCM_AUDIO_CODECS as readonly string[]).includes(codec))
+          : expectedContentType === "audio/mpeg"
+            ? format === MP3
+            : (format === MP4 || format === QTFF) && codec === "aac";
+      if (!matchingFormat)
+        throw new Error(
+          "The file contents don’t match its extension. Export it as MP3, PCM WAV, or AAC/M4A and try again.",
+        );
+    }
     const durationSeconds =
       (await track.computeDuration()) -
       Math.max(0, await track.getFirstTimestamp());
@@ -35,41 +56,122 @@ export async function probeAudio(audio: Blob) {
   }
 }
 
+async function recordingTiming(input: Input, audioOnly: boolean) {
+  const videoTrack = audioOnly ? null : await input.getPrimaryVideoTrack();
+  const audioTrack = await input.getPrimaryAudioTrack();
+  if (!audioOnly && !videoTrack)
+    throw new Error(
+      "This file has no readable video track. Choose an MP4 or MOV video.",
+    );
+  if (!audioTrack)
+    throw new Error(
+      audioOnly
+        ? "This file has no readable audio track."
+        : "This video has no audio track. Choose a video with recorded speech.",
+    );
+  const audioOrigin = Math.max(0, await audioTrack.getFirstTimestamp());
+  const videoOrigin = videoTrack
+    ? Math.max(0, await videoTrack.getFirstTimestamp())
+    : audioOrigin;
+  const videoEnd = await (videoTrack || audioTrack).computeDuration();
+  const durationSeconds = videoEnd - videoOrigin;
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
+    throw new Error(
+      audioOnly
+        ? "The audio has no usable duration."
+        : "The video has no usable duration.",
+    );
+  const timeline = {
+    durationSeconds,
+    audioOffsetSeconds: Math.max(0, audioOrigin - videoOrigin),
+  };
+  if (timeline.audioOffsetSeconds >= durationSeconds)
+    throw new Error("The audio track starts after this video ends.");
+  return {
+    videoTrack,
+    audioTrack,
+    audioOrigin,
+    videoOrigin,
+    videoEnd,
+    durationSeconds,
+    timeline,
+  };
+}
+
+async function mp4VideoConfig(track: InputVideoTrack, format: Mp4OutputFormat) {
+  const codec = await track.getCodec();
+  if (!codec || !format.getSupportedVideoCodecs().includes(codec))
+    throw new Error(
+      "This video codec cannot be copied into MP4. Export an MP4 or MOV with H.264 or HEVC video and try again.",
+    );
+  const config = await track.getDecoderConfig();
+  if (!config)
+    throw new Error(
+      "The video track is missing its codec configuration. Export a fresh copy and try again.",
+    );
+  return { codec, config };
+}
+
+export async function probeVideo(video: Blob) {
+  const input = makeInput(video);
+  try {
+    const format = await input.getFormat();
+    if (format !== MP4 && format !== QTFF)
+      throw new Error(
+        "The file contents don’t match an MP4 or MOV video. Export it in one of these formats and try again.",
+      );
+    const {
+      videoTrack,
+      audioTrack,
+      audioOrigin,
+      videoOrigin,
+      videoEnd,
+      durationSeconds,
+    } = await recordingTiming(input, false);
+    if (videoTrack) await mp4VideoConfig(videoTrack, new Mp4OutputFormat());
+    const audioEnd = await audioTrack.computeDuration();
+    const audioDurationSeconds =
+      Math.min(videoEnd, audioEnd) - Math.max(videoOrigin, audioOrigin);
+    if (!Number.isFinite(audioDurationSeconds) || audioDurationSeconds <= 0)
+      throw new Error("This video has no usable audio within its timeline.");
+    const requiresAacCopy = !(await audioTrack.canDecode());
+    if (
+      requiresAacCopy &&
+      ((await audioTrack.getCodec()) !== "aac" ||
+        audioOrigin < videoOrigin ||
+        !(await audioTrack.getDecoderConfig()))
+    )
+      throw new Error(
+        "This browser cannot read the video’s audio codec. Export a copy with AAC audio or try another browser.",
+      );
+    return { durationSeconds, audioDurationSeconds, requiresAacCopy };
+  } finally {
+    input.dispose();
+  }
+}
+
 export async function extractAudio(
   video: File,
   preferM4a: boolean,
   onProgress: (progress: number) => void,
   maxDurationSeconds?: number,
+  audioOnly = false,
 ): Promise<ExtractedAudio> {
   const input = makeInput(video);
   let output: Output | undefined;
   try {
-    const videoTrack = await input.getPrimaryVideoTrack();
-    const audioTrack = await input.getPrimaryAudioTrack();
-    if (!videoTrack)
-      throw new Error(
-        "This file has no readable video track. Choose an MP4 or MOV video.",
-      );
-    if (!audioTrack)
-      throw new Error(
-        "This video has no audio track. Choose a video with recorded speech.",
-      );
-    const videoOrigin = Math.max(0, await videoTrack.getFirstTimestamp());
-    const videoEnd = await videoTrack.computeDuration();
-    const durationSeconds = videoEnd - videoOrigin;
-    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
-      throw new Error("The video has no usable duration.");
+    const {
+      audioTrack,
+      audioOrigin,
+      videoOrigin,
+      videoEnd,
+      durationSeconds,
+      timeline,
+    } = await recordingTiming(input, audioOnly);
     if (maxDurationSeconds && durationSeconds > maxDurationSeconds)
       throw new Error(
-        `This video exceeds your ${maxDurationSeconds}-second limit. Choose a shorter recording or sign in for a longer recording.`,
+        `This recording exceeds the ${maxDurationSeconds}-second limit. Choose a shorter recording.`,
       );
-    const audioOrigin = Math.max(0, await audioTrack.getFirstTimestamp());
-    const timeline = {
-      durationSeconds,
-      audioOffsetSeconds: Math.max(0, audioOrigin - videoOrigin),
-    };
-    if (timeline.audioOffsetSeconds >= durationSeconds)
-      throw new Error("The audio track starts after this video ends.");
     const target = new BufferTarget();
     const codec = await audioTrack.getCodec();
     if (preferM4a && codec === "aac" && audioOrigin >= videoOrigin) {
@@ -178,15 +280,8 @@ export async function mergeAudio(
       throw new Error(
         "Your video could not be prepared because the audio timing is incorrect. You can still download the audio.",
       );
-    const codec = await videoTrack.getCodec();
     const format = new Mp4OutputFormat({ fastStart: "in-memory" });
-    if (!codec || !format.getSupportedVideoCodecs().includes(codec))
-      throw new Error(
-        "This video codec cannot be copied into MP4. Please use an MP4 or MOV with H.264 or HEVC video.",
-      );
-    const config = await videoTrack.getDecoderConfig();
-    if (!config)
-      throw new Error("The video track is missing its codec configuration.");
+    const { codec, config } = await mp4VideoConfig(videoTrack, format);
     if (
       (await audioTrack.getCodec()) !== "aac" &&
       !(await canEncodeAudio("aac"))

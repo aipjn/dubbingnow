@@ -5,6 +5,7 @@ import { randomUUID, createHash } from "node:crypto";
 import type { ServerConfig } from "../config";
 import { BackendError, requireValue } from "../errors";
 import { GoogleProvider, type VoicePresentation } from "./google";
+import type { SpeechSpeed } from "../../lib/speech";
 import type { VoiceTier } from "../../lib/api/types";
 import { VoiceRecords } from "../cloudflare/voice-records";
 import { encode } from "@msgpack/msgpack";
@@ -358,7 +359,12 @@ export class FishVoice {
     await this.save({ ...record, state: "registered", modelId: model._id });
     return this.ready(model._id, signal);
   }
-  async speak(text: string, voice: string, signal: AbortSignal) {
+  async speak(
+    text: string,
+    voice: string,
+    signal: AbortSignal,
+    speed: SpeechSpeed = 1,
+  ) {
     requireValue(
       idPattern.test(voice),
       "PROCESSING_FAILED",
@@ -376,6 +382,7 @@ export class FishVoice {
         body: JSON.stringify({
           text,
           reference_id: voice,
+          ...(speed === 1 ? {} : { prosody: { speed } }),
           format: "wav",
           sample_rate: 24000,
           latency: "normal",
@@ -453,7 +460,43 @@ export class FishVoice {
       "The speech service returned invalid audio.",
       502,
     );
+    // Fish streams PCM with placeholder RIFF/data sizes. Finalize only this
+    // exact 44-byte layout after reading the complete response.
+    if (
+      wav.readUInt32LE(4) === 0xffffff24 &&
+      wav.toString("ascii", 12, 16) === "fmt " &&
+      wav.readUInt32LE(16) === 16 &&
+      wav.readUInt16LE(20) === 1 &&
+      wav.toString("ascii", 36, 40) === "data" &&
+      wav.readUInt32LE(40) === 0xffffff00
+    ) {
+      requireValue(
+        wav.length > 44 && (wav.length - 44) % wav.readUInt16LE(32) === 0,
+        "PROCESSING_FAILED",
+        "Fish returned incomplete audio.",
+        502,
+      );
+      wav.writeUInt32LE(wav.length - 8, 4);
+      wav.writeUInt32LE(wav.length - 44, 40);
+    }
     return wav;
+  }
+}
+
+export class FishPresetProvider extends GoogleProvider {
+  private fish: FishVoice;
+  constructor(
+    config: ServerConfig,
+    private voice: string,
+    observe?: Observe,
+    private speed?: SpeechSpeed,
+  ) {
+    super(config, fetch, observe);
+    this.fish = new FishVoice(config, fetch, observe);
+  }
+
+  speak(text: string, _speaker: number, _tier: VoiceTier, _language: string, signal: AbortSignal) {
+    return this.fish.speak(text, this.voice, signal, this.speed);
   }
 }
 
@@ -487,6 +530,7 @@ export class FishDubbingProvider extends GoogleProvider {
         503,
       );
   }
+  speakPreset = super.speak.bind(this);
   existingVoice(signal: AbortSignal) {
     if (!this.singleVoiceTest) return Promise.resolve(undefined);
     return this.fish.existing(signal);

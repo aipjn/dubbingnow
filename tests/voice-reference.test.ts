@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { wavHeader } from "../server/media";
-import { scanReferences, wavPcm } from "../server/voice-reference";
+import {
+  scanReferences,
+  wavPcm,
+  referenceMessage,
+} from "../server/voice-reference";
 import type { Segment } from "../server/providers/google";
 import { mapConcurrent } from "../server/pipeline-metrics";
 import { setTimeout as delay } from "node:timers/promises";
@@ -167,4 +171,35 @@ test("clone concurrency benchmark preserves every PCM sample and reuses one clon
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("a short natural pause preserves the continuous audio and failures identify the speaker and source time", () => {
+  const wav = tone(16);
+  wavPcm(wav).fill(0, 6 * 48000, 6.5 * 48000);
+  const scan = scanReferences(
+    wav,
+    [
+      segment(0, 6),
+      segment(6.5, 12),
+      {
+        ...segment(12, 16, 1),
+        referenceQuality: { ...clean, overlappingSpeech: true },
+      },
+    ],
+    120,
+  );
+  assert.equal(scan.candidates.length, 1);
+  assert.equal(scan.candidates[0].longestSilenceSeconds, 0.5);
+  assert.equal(scan.candidates[0].end, 132);
+  assert.match(
+    referenceMessage(1, scan.issues),
+    /Speaker 2.*132.00–136.00s.*another voice/,
+  );
+  assert.match(
+    referenceMessage(
+      0,
+      scanReferences(wav, [segment(0, 6), segment(7, 12)]).issues,
+    ),
+    /0.00–6.00s.*under 10/,
+  );
 });

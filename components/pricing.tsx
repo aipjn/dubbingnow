@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -9,11 +10,13 @@ import { defaultBillingPolicy } from "@/lib/billing/policy";
 import { useAccount } from "./account/provider";
 
 const CREDITS_PER_MINUTE = 10;
-const planIds = ["free", "creator", "studio"] as const;
+const planIds = ["free", "starter_pack", "creator", "studio"] as const;
 
 export function PricingCards() {
   const { policy, session } = useAccount();
   const [offers, setOffers] = useState<BillingPlan[] | null>(null);
+  const [attempt, retry] = useState(0);
+  const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
@@ -30,10 +33,33 @@ export function PricingCards() {
     return () => {
       alive = false;
     };
-  }, [policy?.version]);
+  }, [policy?.version, attempt]);
   const loading = offers === null && !error;
   const cards = loading ? planIds.map(() => null) : (offers ?? []);
   const displayPolicy = policy ?? defaultBillingPolicy;
+
+  async function startCheckout(planId: "starter_pack" | "creator" | "studio") {
+    setError("");
+    track("plan_clicked", { plan: planId });
+    track("checkout_started", { plan: planId });
+    setBusyPlan(planId);
+    try {
+      const idempotencyKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${planId}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const checkout = await getApi().createCheckout(
+        { planId },
+        idempotencyKey,
+      );
+      track("checkout_redirected", { plan: planId });
+      window.location.assign(checkout.url);
+    } catch (err) {
+      setError(errorMessage(err));
+      track("checkout_failed", { plan: planId });
+      setBusyPlan(null);
+    }
+  }
 
   return (
     <>
@@ -46,18 +72,33 @@ export function PricingCards() {
         {cards.map((offer, index) => {
           const id = offer?.id ?? planIds[index];
           const free = id === "free";
+          const oneTime = id === "starter_pack" || offer?.interval === "one_time";
           const featured = id === "creator";
+          const isBusy = busyPlan === id;
+          const canBuy = !free && Boolean(offer?.available);
           const buttonClass = `button ${featured ? "button-dark" : "button-light"}`;
           const buttonText = free
             ? session?.user
               ? "My credits →"
               : "Create free account →"
-            : "Subscriptions are opening soon";
+            : !canBuy
+              ? "Opening soon"
+              : !session?.user
+                ? oneTime
+                  ? "Sign in to buy →"
+                  : "Sign in to subscribe →"
+                : isBusy
+                  ? "Redirecting…"
+                  : oneTime
+                    ? "Buy Starter Pack →"
+                    : `Choose ${offer?.name ?? "plan"} →`;
           const buttonHref = free
             ? session?.user
               ? "/account"
               : "/register"
-            : "/contact";
+            : canBuy
+              ? "/login?returnTo=/pricing"
+              : "/contact";
           return (
             <article
               aria-hidden={loading || undefined}
@@ -68,7 +109,9 @@ export function PricingCards() {
               <p>
                 {free
                   ? "Find your voice in another language."
-                  : "Make room for your next audience."}
+                  : oneTime
+                    ? "Pay once for credits that never expire."
+                    : "Make room for your next audience."}
               </p>
               <div
                 className={`price${offer?.amountMinor === null ? " pending-price" : ""}`}
@@ -79,12 +122,18 @@ export function PricingCards() {
                     : new Intl.NumberFormat("en", {
                         style: "currency",
                         currency: offer.currency,
-                        minimumFractionDigits: 0,
+                        minimumFractionDigits: offer.amountMinor % 100 === 0 ? 0 : 2,
                         maximumFractionDigits: 2,
                       }).format(offer.amountMinor / 100)
                   : "—"}
                 {offer?.amountMinor !== null && (
-                  <span>{free ? " on signup" : " per month"}</span>
+                  <span>
+                    {free
+                      ? " on signup"
+                      : oneTime
+                        ? " one-time"
+                        : " per month"}
+                  </span>
                 )}
               </div>
               <span className="plan-minutes">
@@ -97,8 +146,21 @@ export function PricingCards() {
                 {CREDITS_PER_MINUTE} credits = 1 minute (high-fidelity mode uses
                 2x credits)
               </p>
-              {offer ? (
-                <Link className={buttonClass} href={buttonHref}>
+              {offer && canBuy && session?.user ? (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={busyPlan !== null}
+                  onClick={() =>
+                    void startCheckout(
+                      id as "starter_pack" | "creator" | "studio",
+                    )
+                  }
+                >
+                  {buttonText}
+                </button>
+              ) : offer ? (
+                <Link className={buttonClass} href={buttonHref} onClick={() => track("plan_clicked", { plan: id })}>
                   {buttonText}
                 </Link>
               ) : (
@@ -108,9 +170,11 @@ export function PricingCards() {
                 {[
                   free
                     ? "Granted once on your first sign-in"
-                    : "Monthly dubbing allowance",
+                    : oneTime
+                      ? "One-time pack · credits never expire"
+                      : "Monthly dubbing allowance",
                   "Audio and video dubbing",
-                  "Clear single-speaker recordings",
+                  "Up to four speakers per recording",
                   "Download your finished recording",
                 ].map((feature) => (
                   <li key={feature}>
@@ -150,7 +214,16 @@ export function PricingCards() {
       </div>
       {error && (
         <p className="checkout-error" role="alert">
-          {error}
+          {error}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              retry((n) => n + 1);
+            }}
+          >
+            Retry
+          </button>
         </p>
       )}
     </>

@@ -1,0 +1,118 @@
+{
+  "pageid": 75743092,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Gereon speaking German.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 21841351,
+      "width": 1080,
+      "height": 606,
+      "duration": 129.638,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/20/WIKITONGUES-_Gereon_speaking_German.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Gereon_speaking_German.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=75743092",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2019-01-10 19:38:35",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Gereon speaking German",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Self-published work|Files with closed captioning in English|User:Gereon K.|Files with closed captioning in German|Files with closed captioning in Portuguese|Files with closed captioning in Brazilian Portuguese|Files with closed captioning in Esperanto|Wikitongues videos in German|Gereon K. at Wikimania 2018",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "This video was recorded in Cape Town during Wikimania 2018.",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2018-07-20",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "<a href=\"//commons.wikimedia.org/wiki/User:Bogreudell\" title=\"User:Bogreudell\">Bogreudell</a>",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY-SA 4.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution-Share Alike 4.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-sa-4.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/20/WIKITONGUES-_Gereon_speaking_German.webm/WIKITONGUES-_Gereon_speaking_German.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 426,
+          "height": 240,
+          "bandwidth": 131416
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/20/WIKITONGUES-_Gereon_speaking_German.webm/WIKITONGUES-_Gereon_speaking_German.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 640,
+          "height": 360,
+          "bandwidth": 838552
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/20/WIKITONGUES-_Gereon_speaking_German.webm/WIKITONGUES-_Gereon_speaking_German.webm.480p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "480p.vp9.webm",
+          "width": 854,
+          "height": 480,
+          "bandwidth": 275728
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+.page {
+  width: min(1190px, 94%);
+  margin: 44px auto 90px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.page small {
+  font-size: 12px;
+  font-weight: 750;
+  color: #147256;
+  letter-spacing: 0.14em;
+}
+.page h1 {
+  line-height: 1.4;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0;
+  margin: 4px 0;
+}
+.page h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.page h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 16px 0 4px;
+}
+.page p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 6px 0;
+}
+.page section {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  margin-top: 22px;
+}
+.bar,
+.actions,
+.check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bar {
+  justify-content: space-between;
+}
+.actions button {
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #cbdcd3;
+  font-size: 14px;
+  font-weight: 600;
+}
+.actions .primary {
+  background: #125b47;
+  color: white;
+}
+.actions button:hover {
+  box-shadow: 0 2px 8px #234d3320;
+}
+.actions span:empty {
+  display: none;
+}
+.grid,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.grid label {
+  font-size: 14px;
+  color: #43584e;
+}
+.page input[type="number"] {
+  display: block;
+  border: 1px solid #cddad3;
+  border-radius: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  color: #103e31;
+  font-size: 16px;
+  min-width: 0;
+  background: white;
+  margin-top: 4px;
+}
+.page input[aria-invalid="true"] {
+  border-color: #bd4421;
+}
+.check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #147256;
+}
+.page summary,
+.page a {
+  color: #11694d;
+  cursor: pointer;
+  font-weight: 650;
+}
+.page details,
+.line {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.page .warn {
+  color: #88441e;
+  background: #fff5e8;
+  border-radius: 9px;
+  padding: 10px 14px;
+  margin-top: 14px;
+}
+.scroll {
+  overflow: auto;
+  margin: 16px -8px;
+}
+.page table {
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.page :is(th, td) {
+  padding: 10px 9px;
+  border-bottom: 1px solid #e4ece7;
+}
+.page th {
+  background: #f5f8f6;
+  color: #51655b;
+}
+.page :is(th, td):first-child {
+  text-align: left;
+}
+.page td button {
+  font-weight: 600;
+}
+.page td input[type="number"] {
+  width: 76px;
+  display: inline-block;
+  padding: 5px;
+  margin: 0;
+  text-align: right;
+  font-size: 15px;
+}
+.page td input::placeholder {
+  color: #52665d;
+}
+.page tbody tr {
+  cursor: pointer;
+}
+.page tbody tr:hover,
+.active {
+  background: #eaf6ef;
+}
+.active td:first-child {
+  box-shadow: inset 3px 0 #117457;
+  color: #117457;
+}
+.loss {
+  color: #ac4018;
+  font-weight: bold;
+}
+.stats {
+  background: #113f33;
+  color: #d7eae4;
+  padding: 18px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.stats strong {
+  display: block;
+  color: white;
+  font-size: 20px;
+}
+.line {
+  padding-bottom: 12px;
+}
+.line h3 {
+  margin: 0;
+}
+.line .bar {
+  padding: 4px 0;
+}
+@media (max-width: 800px) {
+  .page {
+    margin-top: 24px;
+  }
+  .page section {
+    padding: 15px;
+  }
+  .grid,
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .page h1 {
+    font-size: 28px;
+  }
+  .stats strong {
+    font-size: 16px;
+  }
+  .page .actions button {
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+
+  .page table,
+  .page tbody {
+    display: block;
+  }
+  .page thead {
+    display: none;
+  }
+  .page tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin: 10px 0;
+  }
+  .page td {
+    padding: 0 4px;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .page td:first-child {
+    grid-column: 1/-1;
+    padding-left: 8px;
+    font-size: 16px;
+  }
+  .page td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .page td input[type="number"] {
+    text-align: left;
+    width: 100%;
+  }
+}

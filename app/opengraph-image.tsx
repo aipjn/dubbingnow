@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 export const alt =
-  "DubbingNow — AI dubbing online for clear, single-speaker recordings.";
+  "DubbingNow — AI dubbing online for videos and audio with up to four speakers.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export default function OpenGraphImage() {

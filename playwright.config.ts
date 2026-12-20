@@ -9,7 +9,16 @@ export default defineConfig({
   webServer: {
     command: production ? "npm start" : "npm run dev",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: !production && !process.env.CI,
+    // Never drive an already running live workbench with the demo test suite.
+    reuseExistingServer:
+      !production && process.env.PLAYWRIGHT_REUSE_DEMO === "1",
+    env: production
+      ? {}
+      : {
+          NEXT_PUBLIC_API_BASE_URL: "",
+          NEXT_PUBLIC_WORKBENCH_MODE: "",
+          KIE_API_KEY: "",
+        },
     timeout: 60_000,
   },
 });

@@ -1,0 +1,131 @@
+{
+  "pageid": 58555029,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Eva speaking Dutch.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 12981540,
+      "width": 1920,
+      "height": 1080,
+      "duration": 91.908,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7c/WIKITONGUES-_Eva_speaking_Dutch.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Eva_speaking_Dutch.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=58555029",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2017-05-06 21:48:58",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Eva speaking Dutch",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Media from YouTube|Files from external sources with reviewed licenses|Files with closed captioning in English|Uploaded with video2commons|Files with closed captioning in Dutch|Wikitongues videos in Dutch",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "Translation: Hi, I'm Eva, I'm from the Netherlands. I'm spending this month in America and the funny thing is that, before I came here, I didn't really think the Netherlands had so much as a culture. For example, when people ask about typical Dutch food, I would have no idea. You don't have such a thing as typical Dutch restaurants. And like that, there were a lot of things that made me think \"Actually, what's typical Dutch? What are typical Dutch people like?\". I couldn't see it clearly. And actually when I came here, in a country I didn't think was that different from the Netherlands, I started to miss things from home and could I see how much difference there is, although the American and Dutch culture are not that different from each other. And now I can hear how pretty Dutch is and how nice Dutch people actually are. Dutch people are very... normal and pretty calm, I think. They don't long for much more than they have. And I don't know, I think it's a pretty nice little country after all. And it's funny to notice I couldn't see these things beforehand.",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2013-02-03",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "<bdi lang=\"en\" dir=\"ltr\"><a href=\"//commons.wikimedia.org/wiki/Commons:YouTube_files\" title=\"Commons:YouTube files\">YouTube</a>: <a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/watch?v=Qv53zmmpM5Q\"><bdi lang=\"\">WIKITONGUES: Eva speaking Dutch</bdi></a> – View/save archived versions on <a rel=\"nofollow\" class=\"external text\" href=\"https://web.archive.org/web/*/https://www.youtube.com/watch?v=Qv53zmmpM5Q\">archive.org</a></bdi>",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/user/WikiTongues\">Wikitongues</a>",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY 3.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution 3.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Attribution": {
+          "value": "Wikitongues",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by/3.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-3.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/WIKITONGUES-_Eva_speaking_Dutch.webm/WIKITONGUES-_Eva_speaking_Dutch.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 426,
+          "height": 240,
+          "bandwidth": 153368
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/WIKITONGUES-_Eva_speaking_Dutch.webm/WIKITONGUES-_Eva_speaking_Dutch.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 640,
+          "height": 360,
+          "bandwidth": 933312
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/WIKITONGUES-_Eva_speaking_Dutch.webm/WIKITONGUES-_Eva_speaking_Dutch.webm.480p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "480p.vp9.webm",
+          "width": 854,
+          "height": 480,
+          "bandwidth": 313088
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/WIKITONGUES-_Eva_speaking_Dutch.webm/WIKITONGUES-_Eva_speaking_Dutch.webm.1080p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "1080p.vp9.webm",
+          "width": 1920,
+          "height": 1080,
+          "bandwidth": 954504
+        }
+      ]
+    }
+  ]
+}

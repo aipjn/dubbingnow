@@ -24,8 +24,7 @@ export default function Contact() {
         </p>
       )}
       <p>
-        Creator and Studio subscriptions are opening soon. If you are interested
-        in a plan, tell us which one when you get in touch. Compare plans on the{" "}
+        Compare monthly plans and one-time credit packs on the{" "}
         <Link className="underline" href="/pricing">
           pricing page
         </Link>{" "}

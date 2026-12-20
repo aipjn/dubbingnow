@@ -2,6 +2,7 @@ import {
   extractAudio,
   mergeAudio,
   probeAudio,
+  probeVideo,
 } from "../lib/local-media-engine";
 import type {
   MediaWorkerRequest,
@@ -17,13 +18,16 @@ self.onmessage = async ({ data }: MessageEvent<MediaWorkerRequest>) => {
   try {
     const result =
       data.operation === "probe"
-        ? await probeAudio(data.audio)
+        ? await (data.video
+            ? probeVideo(data.recording)
+            : probeAudio(data.recording, data.expectedContentType))
         : data.operation === "extract"
           ? await extractAudio(
               data.video,
               data.preferM4a,
               onProgress,
               data.maxDurationSeconds,
+              data.audioOnly,
             )
           : await mergeAudio(
               data.video,

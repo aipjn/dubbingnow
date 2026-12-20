@@ -1,3 +1,4 @@
+import { loadSampleSpeech, type SpeechRequest } from "../speech";
 import { languages } from "../catalog";
 import {
   defaultBillingPolicy,
@@ -229,6 +230,9 @@ export class DemoDubbingApi implements DubbingApi {
   }
   async getPolicy() {
     return structuredClone(this.state.policy);
+  }
+  async generateSpeech(input: SpeechRequest, signal?: AbortSignal) {
+    return loadSampleSpeech(input, signal);
   }
   async getCapabilities() {
     return {
@@ -694,7 +698,7 @@ export class DemoDubbingApi implements DubbingApi {
     );
   }
   async createCheckout(_input?: {
-    planId: "creator" | "studio";
+    planId: "starter_pack" | "creator" | "studio";
   }): Promise<never> {
     throw new ApiError(
       "SERVICE_UNAVAILABLE",

@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getApi } from "@/lib/api";
@@ -24,6 +25,7 @@ export function BillingReturn() {
         const receipt = await getApi().getCheckout(id);
         if (!alive) return;
         if (receipt.status === "paid") {
+          track("payment_confirmation_viewed");
           setMessage(
             `Payment confirmed. ${receipt.creditsGranted} credits added to your account.`,
           );

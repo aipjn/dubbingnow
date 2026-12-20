@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ArrowDown, AudioLines, Globe2, UsersRound } from "lucide-react";
-import { DubbingTool } from "@/components/dubbing-tool";
+import { DubbingWorkbench } from "@/components/dubbing-workbench";
 import { DubbingGuide } from "@/components/dubbing-guide";
+import { seedToolsEnabled, translateVideo } from "@/lib/catalog";
+import styles from "@/components/dubbing-workbench.module.css";
 import {
   ClosingCta,
   Faq,
@@ -19,22 +22,31 @@ export default function Home() {
     <>
       <JsonLd
         name="DubbingNow"
-        description="AI dubbing for clear, single-speaker videos and audio recordings, with preset or cloned voices."
+        description="AI dubbing for videos and audio recordings with up to four speakers, with preset or cloned voices."
       />
-      <section className="hero container">
-        <div className="hero-eyebrow">
-          <span className="eyebrow-dot" />
-          YOUR STORY, WITHOUT BORDERS
+      <section
+        className={`hero container ${styles.workbenchHero} ${styles.homeHero}`}
+      >
+        <div className={styles.intro}>
+          <div className="hero-eyebrow">
+            <span className="eyebrow-dot" />
+            YOUR STORY, WITHOUT BORDERS
+          </div>
+          <h1>
+            AI Dubbing <em>Online.</em>
+          </h1>
+          <p className="hero-description">
+            Your voice. Your whole story. A whole new audience.
+          </p>
         </div>
-        <h1>
-          AI Dubbing <em>Online.</em>
-        </h1>
-        <p className="hero-description">
-          AI dubbing for clear, single-speaker recordings.
-          <br className="desktop-break" /> Your voice. Your whole story. A whole
-          new audience.
-        </p>
-        <DubbingTool />
+        <DubbingWorkbench />
+        {seedToolsEnabled && <p className="tool-intro container">
+          For a ready-to-share MP4 in another language,{" "}
+          <Link className="underline" href={translateVideo.path}>
+            translate video
+          </Link>{" "}
+          and preview the new soundtrack.
+        </p>}
         <div className="hero-benefits">
           <span>
             <UsersRound size={16} />
@@ -58,7 +70,7 @@ export default function Home() {
       <WhySection />
       <LanguageSection />
       <DubbingGuide />
-      <ToolLinks />
+      <ToolLinks voiceDubbingAnchor="voice dubbing" />
       <Faq />
       <ClosingCta />
     </>

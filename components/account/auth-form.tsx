@@ -21,6 +21,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setBusy(true);
     setError("");
     try {
+      if (demo && !name.trim())
+        throw new Error("Enter a name for the preview account.");
       const next = safeReturnPath(
         new URLSearchParams(window.location.search).get("next"),
       );

@@ -1,6 +1,6 @@
 # DubbingNow API v2 契约（路径仍为 /v1）
 
-> 当前生产架构与配置以 [项目交接手册](PROJECT_HANDOVER.md) 为准：Vercel Queues + D1/R2，Fish 克隆默认使用本次任务的 inline 参考音。本文中的 SQLite / 独立 worker / 单席位音色章节适用于本地或显式测试模式。
+> 当前生产架构与配置以 [项目交接手册](PROJECT_HANDOVER.md) 为准：Vercel Queues + D1/R2，Fish 克隆默认使用单个任务的的 inline 参考音。本文中的 SQLite / 独立 worker / 单席位音色章节适用于本地或显式测试模式。
 
 本仓库已实现网页、Auth0 客户端和服务端验证、Turnstile 服务端验证、SQLite 用户与积分、私有上传、持久任务队列和 Google 配音 worker。支付价格/供应商尚未确定，充值接口保留契约并明确返回不可用。部署与当前能力范围见 [BACKEND.md](BACKEND.md)。`docs/openapi.yaml` 是结构化契约；`lib/api/types.ts` 是前端类型。未配置 API URL 时使用本地演示，明确标注身份模拟、固定配音样例和模拟验证；它没有真正鉴别人类，也不能作为正式积分服务。
 
@@ -28,6 +28,8 @@
 ## 游客：不用登录的 30 秒试用
 
 默认 **一次试用、单个完整文件最多 30 秒**。不自动截掉长视频；超过限额提示缩短录音或注册。试用次数和秒数均可配置。游客不领取注册积分。
+
+匿名浏览只恢复已有会话，未创建会话时使用公开计费规则和能力清单显示试用限制。用户提交试用验证或主动发起允许游客使用的语音生成时，客户端才按需创建游客会话。
 
 1. `POST /sessions {}`：创建随机 guest ID 和 30 天 opaque token，返回 Session `{id,token,expiresAt,user:null}`。限流并保留服务端持久试用账本；浏览器保存 guest token 不代表授权。不能只靠 localStorage 判断是否用过，重新创建匿名会话、清浏览器或不同 IP 不应无限领取；结合 IP/设备风控、频率和成本上限。正常过期不自动再发免费额度。
 2. 前端 Turnstile widget `action=guest_trial` 生成 token；`NEXT_PUBLIC_TURNSTILE_SITE_KEY` 缺失或组件失败则不可开启试用。
@@ -79,6 +81,8 @@
 
 Job.result 固定 mediaType=audio，包含 preview/download（HTTPS签名URL、filename、contentType、expiresAt）、durationSeconds、sourceLanguage、targetLanguage、speakerCount、isDemo=false。前端本地合并原视频和新音频，视频编码包直接复制且保留旋转信息；必要时音频转 AAC，不重编码画面。
 
+完成的任务可返回 `result.segments`。每段包含 `start`、`end`、`originalText` 和 `translatedText`，时间单位为秒，使用与最终音轨一致的时间轴，包含原音轨偏移。分段脚本仅向任务所有者返回，按配音结果的保留期限清理。API 客户端应兼容省略 `segments` 的结果。
+
 传 timeline 时 backend 必须返回从视频 t=0 开始且长度与 durationSeconds 差≤0.25秒的音频，audioOffsetSeconds 前填静音，多语言 TTS 过长时做分段时间对齐。超差时前端不强行掩盖；刷新链接/重新合并不新建任务、不扣积分。浏览器刷新后原 File 丢失，提示重选原视频，以 SHA、大小、名称确认匹配再合并。签名链接默认 15 分钟，可 GET job 重新签名；当前结果保留 24 小时，最终保留时长需正式发布前与隐私政策一致。已删对象返回 RESULT_EXPIRED，不伪装成功。
 
 ## 用户、积分与管理接口
@@ -127,9 +131,15 @@ API全部 no-store，TLS，CORS 仅允许本站 origins、Authorization/Content-
 - 配音实际返回对齐音频，前端本地输出保留视频包/旋转；refresh重选原文件不创建新job；结果过期真实报错。
 - 支付只能由真实签名webhook入账，重复webhook无重复积分，pending返回页不假报到账。
 
+## 预设音色
+
+`GET /capabilities` 的 `presetVoices` 列出 Gemini 内置音色 ID，`fishPresetVoices` 指明服务是否配置 Fish Audio 预设合成。公开的 `/demo/fish-voices.json` 提供 Fish Official 音色、语言、封面和试听地址。用 `node --env-file=.env.local scripts/sync-fish-voices.mjs` 更新目录。
+
+报价和创建任务可携带 `presetVoice`，取值为 Gemini 音色 ID，或带 `fish:` 前缀的目录内 Fish 音色 ID。Fish 音色的语言必须包含任务目标语言。报价和创建任务使用相同的音色 ID。省略时由 Gemini 自动选声。Fish 预设通过已发布音色 ID 合成；`voiceMode: "clone"` 使用源录音。成功结果在显式选声时返回 `presetVoice` 和 `presetVoiceName`。
+
 ## 声音克隆 preview
 
-`QuoteRequest` / `CreateJobRequest` 新增可选 `voiceMode: "preset" | "clone"` 和 `consentUploads: [{speaker, uploadId}]`。省略 mode 的旧请求使用 preset。clone 模式须先走普通私有上传流程上传每位说话人的真实授权录音，speaker 为首次发声顺序的零起始编号（0–7），上传须属于当前 actor，完成且不超过 30 秒 / 2 MB。speaker 和上传 ID 不能重复，不能复用原素材上传。preset 模式不得附带授权上传。报价与创建均验证所有权和上传状态，worker 按识别结果检查每位说话人的参考与授权是否齐全；Google 验证授权声明及说话人一致性。克隆失败不切换预设声音，按已有失败流程退款。JobResult 新增可选 `voiceMode`。演示实现拒绝克隆请求。
+`QuoteRequest` / `CreateJobRequest` 新增可选 `voiceMode: "preset" | "clone"` 和 `consentUploads: [{speaker, uploadId}]`。省略 mode 的旧请求使用 preset。Google clone 模式须先走普通私有上传流程上传每位说话人的真实授权录音，speaker 为首次发声顺序的零起始编号（0–7），上传须属于当前 actor，完成且不超过 30 秒 / 2 MB。speaker 和上传 ID 不能重复，不能复用原素材上传。preset 模式不得附带授权上传。报价与创建均验证所有权和上传状态，worker 按识别结果检查每位说话人的参考与授权是否齐全；Google 验证授权声明及说话人一致性。默认支持最多 4 位说话人，实际上限由 `MAX_SPEAKERS` 决定。没有合格的 10–30 秒参考音时，仅该说话人使用目标语言的 Gemini 预设音色，任务按原报价结算。`JobResult.voiceMode` 记录请求模式，`fallbackSpeakers` 列出改用预设音色的说话人编号（从 1 开始）。授权缺失、解码失败和供应商错误仍按失败流程处理。演示实现拒绝克隆请求。
 
 授权上传和源上传一样，在未结算任务运行期间保留；随后按同一保留期清理。克隆 key 仅在任务内存中，不写入公开 API、数据库结果或计时文件。详细参考句筛选和耗时报告见 [VOICE_CLONING.md](archive/VOICE_CLONING.md)。
 

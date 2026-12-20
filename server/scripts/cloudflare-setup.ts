@@ -12,18 +12,24 @@ async function main() {
       "Set PERSISTENCE_DRIVER=cloudflare before setting up cloud resources.",
     );
   const db = new D1Client(config);
-  const schema = await readFile(
-    new URL("../../migrations/0001_cloudflare.sql", import.meta.url),
-    "utf8",
-  );
-  // The migration only adds missing tables/indexes. Existing accounts and balances are preserved.
-  await db.batch(
-    schema
-      .split(";")
-      .map((sql) => sql.trim())
-      .filter(Boolean)
-      .map((sql) => ({ sql, params: [] })),
-  );
+  for (const migration of [
+    "0001_cloudflare.sql",
+    "0002_billing.sql",
+    "0003_seed_tasks.sql",
+  ]) {
+    const schema = await readFile(
+      new URL(`../../migrations/${migration}`, import.meta.url),
+      "utf8",
+    );
+    // Migrations only add missing tables/indexes. Existing accounts and balances are preserved.
+    await db.batch(
+      schema
+        .split(";")
+        .map((sql) => sql.trim())
+        .filter(Boolean)
+        .map((sql) => ({ sql, params: [] })),
+    );
+  }
   await db.batch([
     {
       sql: "INSERT OR IGNORE INTO settings VALUES(1,?)",

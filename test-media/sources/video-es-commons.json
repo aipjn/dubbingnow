@@ -1,0 +1,118 @@
+{
+  "pageid": 75743087,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Andrea speaking Spanish.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 13564988,
+      "width": 1080,
+      "height": 606,
+      "duration": 51.54,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a3/WIKITONGUES-_Andrea_speaking_Spanish.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Andrea_speaking_Spanish.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=75743087",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2019-01-10 19:38:27",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Andrea speaking Spanish",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Self-published work|Wikitongues videos in Spanish",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "This video was recorded in 2017 in New York City. Andrea Ixchíu is an activist from the K'iche Mayan community.",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2017-05-06",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "<a href=\"//commons.wikimedia.org/wiki/User:Bogreudell\" title=\"User:Bogreudell\">Bogreudell</a>",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY-SA 4.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution-Share Alike 4.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-sa-4.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/WIKITONGUES-_Andrea_speaking_Spanish.webm/WIKITONGUES-_Andrea_speaking_Spanish.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 426,
+          "height": 240,
+          "bandwidth": 386656
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/WIKITONGUES-_Andrea_speaking_Spanish.webm/WIKITONGUES-_Andrea_speaking_Spanish.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 640,
+          "height": 360,
+          "bandwidth": 921424
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a3/WIKITONGUES-_Andrea_speaking_Spanish.webm/WIKITONGUES-_Andrea_speaking_Spanish.webm.480p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "480p.vp9.webm",
+          "width": 854,
+          "height": 480,
+          "bandwidth": 1200136
+        }
+      ]
+    }
+  ]
+}

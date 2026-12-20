@@ -1,0 +1,44 @@
+.notice,
+.settings {
+  color: #21241f;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 16px;
+  text-align: center;
+}
+.notice {
+  position: fixed;
+  z-index: 50;
+  bottom: 12px;
+  left: 12px;
+  width: min(365px, calc(100% - 24px));
+  border: 1px solid #dedfd9;
+  box-shadow: 0 4px 20px #0001;
+  border-radius: 16px;
+  text-align: left;
+}
+.notice p {
+  margin: 0 0 12px;
+}
+.notice a {
+  text-decoration: underline;
+}
+.notice div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.notice button,
+.settings button {
+  cursor: pointer;
+  border-radius: 22px;
+  padding: 8px 14px;
+  border: 1px solid #626660;
+  background: white;
+  color: inherit;
+}
+.notice button:hover,
+.settings button:hover {
+  background: #eff4ea;
+}

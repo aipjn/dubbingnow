@@ -14,6 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { commonFaqs, languages, siteUrl, tools } from "@/lib/catalog";
+import { DubbingStartLink } from "./dubbing-start-link";
 
 const icons = {
   sparkles: Sparkles,
@@ -23,11 +24,11 @@ const icons = {
 };
 export function HowItWorks({
   title = "Three steps. A world of possibilities.",
-  description = "A simple workflow for clear, single-speaker recordings.",
+  description = "A simple workflow for recordings with up to four speakers.",
   steps = [
     [
       "One recording in.",
-      "Choose a video or audio file with one clear speaker and little background noise.",
+      "Choose a video or audio file with up to four clear speakers and little background noise.",
     ],
     [
       "Choose your language.",
@@ -150,9 +151,9 @@ export function WhySection() {
     <section className="section container">
       <div className="section-heading">
         <span className="eyebrow">WHY DUBBINGNOW</span>
-        <h2>One voice, done right.</h2>
+        <h2>From solo lessons to interviews.</h2>
         <p>
-          For clear, single-speaker recordings, from upload to translated audio.
+          For recordings with up to four speakers, from upload to translated audio.
         </p>
       </div>
       <div className="feature-grid">
@@ -161,7 +162,7 @@ export function WhySection() {
             icon: Layers3,
             title: "Your voice, one upload",
             description:
-              "Start with clear narration from one speaker. Upload the complete recording and choose a preset or cloned voice.",
+              "Start with clear narration from speakers taking turns. Upload the complete recording and choose a preset or cloned voice.",
           },
           {
             icon: AudioLines,
@@ -197,7 +198,7 @@ export function LanguageSection() {
             <br />a different language.
           </h2>
           <p>
-            Explore 12 languages for single-speaker video and audio dubbing.
+            Explore 12 languages for video and audio dubbing.
           </p>
         </div>
         <div className="language-chips">
@@ -223,10 +224,12 @@ export function ToolLinks({
   exclude,
   limit = 4,
   title = "A little less work. A little more reach.",
+  voiceDubbingAnchor,
 }: {
   exclude?: string;
   limit?: number;
   title?: string;
+  voiceDubbingAnchor?: string;
 }) {
   return (
     <section className="section container tools-section">
@@ -240,6 +243,25 @@ export function ToolLinks({
           .slice(0, limit)
           .map((tool) => {
             const Icon = icons[tool.icon as keyof typeof icons];
+            if (voiceDubbingAnchor && tool.slug === "voice-dubbing") {
+              return (
+                <div className="tool-link-card relative" key={tool.slug}>
+                  <Icon size={23} strokeWidth={1.5} />
+                  <h3>
+                    <Link
+                      className="after:absolute after:inset-0 after:content-['']"
+                      href={`/${tool.slug}`}
+                    >
+                      {voiceDubbingAnchor}
+                    </Link>
+                  </h3>
+                  <p>{tool.use}</p>
+                  <span>
+                    Explore tool <ArrowUpRight size={15} />
+                  </span>
+                </div>
+              );
+            }
             return (
               <Link
                 className="tool-link-card"
@@ -305,9 +327,9 @@ export function ClosingCta() {
           <em>A whole new audience.</em>
         </h2>
       </div>
-      <Link className="button button-dark" href="/#dubbing-tool">
+      <DubbingStartLink className="button button-dark">
         Start dubbing for free <ArrowUpRight size={17} />
-      </Link>
+      </DubbingStartLink>
     </section>
   );
 }

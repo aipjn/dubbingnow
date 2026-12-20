@@ -7,7 +7,13 @@ import { validatePolicy } from "@/lib/billing/policy";
 import type { BillingPolicy, ManagedUser } from "@/lib/api/types";
 import { useAccount } from "./provider";
 export function AdminDashboard() {
-  const { session, policy, refresh, loading } = useAccount();
+  const {
+    session,
+    policy,
+    refresh,
+    loading,
+    error: sessionError,
+  } = useAccount();
   const [rules, setRules] = useState<BillingPolicy | null>(null),
     [users, setUsers] = useState<ManagedUser[]>([]),
     [query, setQuery] = useState(""),
@@ -57,6 +63,15 @@ export function AdminDashboard() {
     }
   }
   if (loading) return <p role="status">Loading administration…</p>;
+  if (sessionError)
+    return (
+      <p className="account-error" role="alert">
+        {sessionError}{" "}
+        <button type="button" onClick={() => void refresh().catch(() => {})}>
+          Retry
+        </button>
+      </p>
+    );
   if (session?.user?.role !== "admin")
     return (
       <div className="account-card">
@@ -326,7 +341,17 @@ export function AdminDashboard() {
           onSubmit={(event) => {
             event.preventDefault();
             void action(async () => {
-              const input = { deltaCredits: Number(delta), reason };
+              const input = {
+                deltaCredits: Number(delta),
+                reason: reason.trim(),
+              };
+              if (
+                !Number.isSafeInteger(input.deltaCredits) ||
+                !input.deltaCredits
+              )
+                throw new Error("Enter a non-zero whole number of credits.");
+              if (!input.reason)
+                throw new Error("Enter a reason for the credit adjustment.");
               if (
                 !adjustment.current ||
                 adjustment.current.id !== selected ||

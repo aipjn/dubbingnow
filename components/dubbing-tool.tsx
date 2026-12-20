@@ -1,12 +1,13 @@
 "use client";
+import { track } from "@/lib/analytics";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
   AudioLines,
-  Check,
   CheckCircle2,
   ChevronDown,
   Download,
@@ -17,28 +18,49 @@ import {
   LockKeyhole,
   RefreshCw,
   Sparkles,
-  Upload,
   X,
 } from "lucide-react";
 import { useAccount } from "./account/provider";
 import { HumanVerification } from "./account/human-verification";
+import { RecordingUpload } from "./recording-upload";
 import { getApi } from "@/lib/api";
+import { languages } from "@/lib/catalog";
+import { flowOnly } from "@/lib/workbench-mode";
+import { useLiveReadiness } from "./use-live-readiness";
+import { presetVoiceIds } from "@/lib/preset-voices";
+import {
+  useDubbingVoice,
+  DubbingVoiceSettings,
+} from "./dubbing-voice-settings";
+import {
+  dubbingSampleInput,
+  previewJob,
+  fixedTestVideo,
+} from "@/lib/fixed-dubbing-fixture";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import type {
   Capabilities,
   CreateJobRequest,
   Job,
   Quota,
-  VoiceMode,
 } from "@/lib/api/types";
 import { hashFile, type MediaKind, validateFile } from "@/lib/media";
+import { dubbingPreflight } from "@/lib/dubbing-preflight";
+import { useConsentCheck } from "./use-consent-check";
+import { useFilePreview } from "./use-file-preview";
+import { extractVideoAudio, mergeVideoAudio } from "@/lib/local-media";
 import {
-  extractVideoAudio,
-  mergeVideoAudio,
-  probeAudioDuration,
-} from "@/lib/local-media";
+  loadJobSourceVideo,
+  saveJobSourceVideo,
+} from "@/lib/local-video-cache";
 import type { VideoTimeline } from "@/lib/local-media-types";
 import { BrowserDubbingTimings } from "@/lib/dubbing-timings";
+import { DubbingMix } from "./dubbing-mix";
+import { DubbingWorkspace } from "./dubbing-workspace";
+import { seedToolsEnabled } from "@/lib/catalog";
+import { separationSample } from "@/lib/audio-separation";
+import { useRecordingCheck } from "./use-recording-check";
+import { useDubbingSeparation } from "./use-dubbing-separation";
 
 const labels: Record<string, string> = {
   queued: "Waiting to start",
@@ -50,6 +72,16 @@ const labels: Record<string, string> = {
   completed: "Your recording is ready",
   cancelled: "Dubbing cancelled",
   failed: "Dubbing couldn’t finish",
+};
+const sameLanguageMessage =
+  "Choose a different target language from the source language.";
+const failureStages: Partial<Record<Job["status"], string>> = {
+  queued: "Starting the task",
+  transcribing: "Transcription",
+  translating: "Translation",
+  synthesizing: "Speech synthesis",
+  aligning: "Audio alignment",
+  rendering: "Preparing the result",
 };
 
 interface VideoContext {
@@ -79,25 +111,41 @@ function sleep(ms: number, signal: AbortSignal) {
   });
 }
 
-export function DubbingTool(props: {
+export type DubbingSettings = {
   kind?: MediaKind;
   defaultTarget?: string;
-}) {
+};
+
+type DubbingToolProps = DubbingSettings & {
+  fixedFixture?: boolean;
+};
+
+export function DubbingTool(props: DubbingToolProps) {
   const { session } = useAccount();
-  return <DubbingToolContent key={session?.id || "initial"} {...props} />;
+  return (
+    <DubbingToolContent
+      key={props.fixedFixture ? "test" : session?.user?.id || "guest"}
+      {...props}
+    />
+  );
 }
 function DubbingToolContent({
   kind = "all",
   defaultTarget = "es",
-}: {
-  kind?: MediaKind;
-  defaultTarget?: string;
-}) {
+  fixedFixture = false,
+}: DubbingToolProps) {
   const account = useAccount();
+  const readiness = useLiveReadiness();
+  const fixtureMedia = kind === "audio" ? "audio" : "video";
+  const recoveryStorage =
+    !fixedFixture && typeof window !== "undefined"
+      ? window.sessionStorage
+      : undefined;
   const activeKey = `dubbingnow.active-job.v2.${account.session?.id || "initial"}`;
   const pendingKey = `dubbingnow.pending-job.v2.${account.session?.id || "initial"}`;
   const videoKey = `dubbingnow.local-video.v2.${account.session?.id || "initial"}`;
-  const completedKey = `dubbingnow.completed-job.v1.${account.session?.id || "initial"}`;
+  const separationKey = `dubbingnow.separation.v1.${account.session?.id || "initial"}`;
+  const [separateSource, setSeparateSource] = useState(false);
   const [humanToken, setHumanToken] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [verificationReset, setVerificationReset] = useState(0);
@@ -111,35 +159,39 @@ function DubbingToolContent({
     null,
   );
   const [sampleKind, setSampleKind] = useState<"audio" | "video" | null>(null);
-  const [samplePreview, setSamplePreview] = useState("");
+  const localInput = flowOnly && !sampleKind && !!file;
+  const checkedFile = useRecordingCheck(
+    fixedFixture && !localInput ? null : file,
+    kind,
+  );
+  const filePreview = useFilePreview(file);
+  const [extractedAudio, setExtractedAudio] = useState<Blob>();
+  const [source, setSource] = useState(fixedFixture ? "en" : "auto");
+  const [target, setTarget] = useState(fixedFixture ? "es" : defaultTarget);
   useEffect(() => {
-    if (!file || !sampleKind) {
-      setSamplePreview("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setSamplePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file, sampleKind]);
-  const [source, setSource] = useState("auto");
-  const [target, setTarget] = useState(defaultTarget);
-  const [voiceMode, setVoiceMode] = useState<VoiceMode>("preset");
-  const [consentFiles, setConsentFiles] = useState<(File | null)[]>([null]);
+    if (fixedFixture) return;
+    const requested = new URLSearchParams(window.location.search).get(
+      "presetLanguage",
+    );
+    if (requested && languages.some(({ code }) => code === requested))
+      setTarget(requested);
+  }, [fixedFixture]);
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
-  const consentRequired =
-    capabilities?.voiceCloning?.requiresConsentRecording ?? true;
-  useEffect(() => {
-    if (
-      capabilities?.voiceCloning?.provider === "fish" &&
-      capabilities.voiceCloning.enabled !== false
-    )
-      setVoiceMode("clone");
-  }, [capabilities?.voiceCloning?.provider]);
+  const voice = useDubbingVoice(target, capabilities);
+  const {
+    consentFiles,
+    selectedPresetVoice,
+    voiceMode,
+    presetUnavailable,
+    consentRequired,
+    simulateFailure,
+  } = voice;
   const [quota, setQuota] = useState<Quota | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [phase, setPhaseState] = useState<
     | "idle"
     | "extracting"
+    | "separating"
     | "hashing"
     | "uploading"
     | "creating"
@@ -153,21 +205,24 @@ function DubbingToolContent({
       const report = browserTimings.current.transition(next);
       if (report)
         try {
-          sessionStorage.setItem(timingKey, JSON.stringify(report));
+          recoveryStorage?.setItem(timingKey, JSON.stringify(report));
         } catch {
           /* Diagnostics must not interrupt processing. */
         }
       setPhaseState(next);
     },
-    [timingKey],
+    [recoveryStorage, timingKey],
   );
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [demo, setDemo] = useState(!process.env.NEXT_PUBLIC_API_BASE_URL);
+  const showVoiceOptions = fixedFixture || !demo;
+  const [connectionAttempt, reconnect] = useState(0);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedJob = fixedFixture ? null : searchParams.get("job");
   const [initializing, setInitializing] = useState(true);
   const [recoverable, setRecoverable] = useState(false);
-  const [refreshingResult, setRefreshingResult] = useState(false);
   const [localProgress, setLocalProgress] = useState(0);
   const [videoContext, setVideoContext] = useState<VideoContext | null>(null);
   const [localVideo, setLocalVideo] = useState<{
@@ -177,23 +232,31 @@ function DubbingToolContent({
   const [pending, setPending] = useState<{
     input: CreateJobRequest;
     key: string;
+    separationTicket?: string;
   } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const workspaceScrollRequested = useRef(false);
+  const revealSubmitError = useRef(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const errorId = useId();
   const jobRef = useRef<Job | null>(null);
   const originalVideoRef = useRef<File | null>(null);
   const videoContextRef = useRef<VideoContext | null>(null);
-  const trialVerified = !!(
-    quota?.trial?.remainingUses &&
-    quota.trial.verifiedUntil &&
-    Date.parse(quota.trial.verifiedUntil) > now
-  );
+  const trialVerified =
+    fixedFixture ||
+    !!(
+      quota?.trial?.remainingUses &&
+      quota.trial.verifiedUntil &&
+      Date.parse(quota.trial.verifiedUntil) > now
+    );
   async function verifyTrial() {
     if (verifying || !humanToken) return;
     setVerifying(true);
     setError("");
     try {
-      setQuota(await getApi().verifyGuest({ token: humanToken }));
+      const verified = await getApi().verifyGuest({ token: humanToken });
+      if (!account.session) await account.refresh();
+      setQuota(verified);
       setNow(Date.now());
     } catch (err) {
       setError(errorMessage(err));
@@ -204,31 +267,69 @@ function DubbingToolContent({
     }
   }
   const busy = phase !== "idle";
+  const checkingFile = (!fixedFixture || localInput) && !!file && !checkedFile;
+  const cloning = showVoiceOptions && voiceMode === "clone";
+  const consentCheck = useConsentCheck(
+    consentFiles,
+    cloning && consentRequired,
+  );
+  const {
+    estimatedCredits,
+    creditError,
+    error: recordingError,
+  } = dubbingPreflight({
+    checkedFile,
+    quota,
+    capabilities,
+    policy: account.policy,
+    cloning,
+    separateSource,
+  });
+  const fileError =
+    recordingError ||
+    consentCheck.error ||
+    ((!fixedFixture || flowOnly) && source === target
+      ? sameLanguageMessage
+      : "");
+  const visibleError = job ? error : fileError || error || readiness.error;
+  useEffect(() => {
+    if (busy || !visibleError || (!revealSubmitError.current && !fileError))
+      return;
+    revealSubmitError.current = false;
+    errorRef.current?.focus({ preventScroll: true });
+    errorRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [busy, fileError, visibleError]);
   useEffect(
     () => () => {
-      if (localVideo) URL.revokeObjectURL(localVideo.url);
+      if (localVideo?.url.startsWith("blob:"))
+        URL.revokeObjectURL(localVideo.url);
     },
     [localVideo],
   );
 
-  const updateVideoContext = useCallback((context: VideoContext | null) => {
-    videoContextRef.current = context;
-    setVideoContext(context);
-    if (context) sessionStorage.setItem(videoKey, JSON.stringify(context));
-    else sessionStorage.removeItem(videoKey);
-  }, []);
+  const updateVideoContext = useCallback(
+    (context: VideoContext | null) => {
+      videoContextRef.current = context;
+      setVideoContext(context);
+      if (context) recoveryStorage?.setItem(videoKey, JSON.stringify(context));
+      else recoveryStorage?.removeItem(videoKey);
+    },
+    [recoveryStorage, videoKey],
+  );
 
   const finishLocalVideo = useCallback(
     async (completed: Job, signal: AbortSignal) => {
-      const context = videoContextRef.current;
-      const original = originalVideoRef.current;
-      if (
-        !context ||
-        !original ||
-        !completed.result ||
-        completed.status !== "completed"
-      )
-        return;
+      if (!completed.result || completed.status !== "completed") return;
+      let original = originalVideoRef.current;
+      if (!original) {
+        original = await loadJobSourceVideo(completed.id);
+        if (signal.aborted) return;
+        if (original) {
+          originalVideoRef.current = original;
+          setFile(original);
+        }
+      }
+      if (!original) return;
       setPhase("merging");
       setLocalProgress(0);
       const response = await fetch(completed.result.download.url, {
@@ -255,18 +356,33 @@ function DubbingToolContent({
     [],
   );
 
-  const updateJob = useCallback((next: Job) => {
-    setJob(next);
-    jobRef.current = next;
-    if (!terminal(next)) sessionStorage.setItem(activeKey, next.id);
-    else sessionStorage.removeItem(activeKey);
-    if (next.status === "completed")
-      sessionStorage.setItem(completedKey, next.id);
-  }, []);
+  const updateJob = useCallback(
+    (next: Job) => {
+      setJob(next);
+      jobRef.current = next;
+      if (!terminal(next)) recoveryStorage?.setItem(activeKey, next.id);
+      else recoveryStorage?.removeItem(activeKey);
+      if (
+        next.status === "completed" &&
+        !fixedFixture &&
+        typeof window !== "undefined"
+      ) {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("job") !== next.id) {
+          url.searchParams.set("job", next.id);
+          router.replace(url.pathname + url.search + url.hash, {
+            scroll: false,
+          });
+        }
+      }
+    },
+    [activeKey, fixedFixture, recoveryStorage, router],
+  );
 
   const watchJob = useCallback(
     async (initial: Job, signal: AbortSignal) => {
-      setPhase("processing");
+      const alreadyTerminal = terminal(initial);
+      if (!alreadyTerminal) setPhase("processing");
       let current = initial;
       updateJob(current);
       while (!terminal(current)) {
@@ -278,68 +394,131 @@ function DubbingToolContent({
         if (signal.aborted) return;
         updateJob(current);
       }
-      if (current.status === "failed")
+      if (!alreadyTerminal && getApi().mode === "live") {
+        if (current.status === "completed") track("job_completed");
+        if (current.status === "failed")
+          track("job_failed", { reason: current.error?.code ?? "other" });
+      }
+      if (current.status === "failed") {
+        revealSubmitError.current = true;
         setError(
           current.error?.message ||
             "This recording couldn’t be processed. Your reserved allowance will be returned.",
         );
-      setQuota(await getApi().getQuota(signal));
-      await finishLocalVideo(current, signal);
+      }
+      // Refresh quota only when a running job just finished (skip redundant roundtrip on history open).
+      if (!alreadyTerminal) {
+        try {
+          setQuota(await getApi().getQuota(signal));
+        } catch {
+          if (signal.aborted) return;
+          if (current.status !== "failed")
+            setError(
+              "Couldn’t refresh your credit balance. Check your account before the next dub.",
+            );
+        }
+        await finishLocalVideo(current, signal);
+        setPhase("idle");
+        setRecoverable(false);
+        return;
+      }
+      // Opening a completed history job: show audio + transcript immediately,
+      // and remux cached local MP4 in the background without blocking the UI.
       setPhase("idle");
       setRecoverable(false);
+      void finishLocalVideo(current, signal)
+        .catch(() => {})
+        .finally(() => {
+          if (!signal.aborted) setPhase("idle");
+        });
     },
-    [updateJob, finishLocalVideo],
+    [finishLocalVideo, updateJob],
   );
 
   useEffect(() => {
-    if (!account.session) {
+    if (fixedFixture) return;
+    if (!account.session && !account.policy) {
       if (account.error) {
         setError(account.error);
         setInitializing(false);
       }
       return;
     }
+    const activeSaved = recoveryStorage?.getItem(activeKey) || null;
+    const saved = requestedJob || activeSaved;
+    // Synchronously reset to a clean upload page when navigating to Home / Dubbing tab without ?job=.
+    if (!saved && jobRef.current && terminal(jobRef.current)) {
+      setJob(null);
+      jobRef.current = null;
+      setLocalVideo(null);
+      updateVideoContext(null);
+      setFile(null);
+      originalVideoRef.current = null;
+      setPhase("idle");
+      setError("");
+    }
     let alive = true;
     const api = getApi();
     setDemo(api.mode === "demo");
+    const controller = new AbortController();
+    controllerRef.current = controller;
     async function init() {
       try {
-        const [caps, remaining] = await Promise.all([
-          api.getCapabilities(),
-          api.getQuota(),
-        ]);
+        const [capabilityRequest, quotaRequest, jobRequest] =
+          await Promise.allSettled([
+            api.getCapabilities(),
+            account.session ? api.getQuota() : Promise.resolve(null),
+            saved && account.session
+              ? api.getJob(saved, controller.signal)
+              : Promise.resolve(null),
+          ]);
         if (!alive) return;
+        if (capabilityRequest.status === "rejected")
+          throw capabilityRequest.reason;
+        const caps = capabilityRequest.value;
         setCapabilities(caps);
-        setQuota(remaining);
         if (
           !caps.languages.some(
             (l) => l.code === defaultTarget && l.supportsTarget,
           )
         )
           setTarget(caps.languages.find((l) => l.supportsTarget)?.code || "");
-        const requested = new URLSearchParams(window.location.search).get(
-          "job",
-        );
-        let saved =
-          requested ||
-          sessionStorage.getItem(activeKey) ||
-          sessionStorage.getItem(completedKey);
-        const request = sessionStorage.getItem(pendingKey);
-        const storedVideo = sessionStorage.getItem(videoKey);
+        if (quotaRequest.status === "rejected") throw quotaRequest.reason;
+        if (!caps.languages.some((l) => l.supportsTarget))
+          throw new Error(
+            "No target languages are available. Reconnect to refresh the list.",
+          );
+        if (!quotaRequest.value) {
+          const { guestTrialUses, guestTrialSeconds } = account.policy!;
+          // Public limits are for preflight only. Verification returns the real allowance.
+          setQuota({
+            kind: "guest",
+            availableCredits: 0,
+            reservedCredits: 0,
+            trial: {
+              remainingUses: guestTrialUses,
+              maxDurationSeconds: guestTrialSeconds,
+              verifiedUntil: null,
+            },
+            maxDurationSeconds: guestTrialSeconds,
+            maxFileBytes: caps.maxFileBytes,
+            voiceTier: "standard",
+          });
+          return;
+        }
+        setQuota(quotaRequest.value);
+        const request = recoveryStorage?.getItem(pendingKey);
+        const storedVideo = recoveryStorage?.getItem(videoKey);
         if (storedVideo) {
           try {
             const context = JSON.parse(storedVideo) as VideoContext;
-            if (
-              (!saved && (request || context.jobId)) ||
-              context.jobId === saved
-            ) {
+            if ((!saved && request) || (saved && context.jobId === saved)) {
               updateVideoContext(context);
-              saved ||= context.jobId || null;
             } else {
-              sessionStorage.removeItem(videoKey);
+              recoveryStorage?.removeItem(videoKey);
             }
           } catch {
-            sessionStorage.removeItem(videoKey);
+            recoveryStorage?.removeItem(videoKey);
           }
         }
         if (request) {
@@ -350,26 +529,28 @@ function DubbingToolContent({
               "A previous request needs a status check. Resume it before starting another recording.",
             );
           } catch {
-            sessionStorage.removeItem(pendingKey);
+            recoveryStorage?.removeItem(pendingKey);
           }
         }
         if (saved) {
-          const controller = new AbortController();
-          controllerRef.current = controller;
           try {
-            await watchJob(
-              await api.getJob(saved, controller.signal),
-              controller.signal,
-            );
+            const fetched =
+              jobRequest.status === "fulfilled" && jobRequest.value
+                ? jobRequest.value
+                : jobRequest.status === "rejected"
+                  ? (() => {
+                      throw jobRequest.reason;
+                    })()
+                  : await api.getJob(saved, controller.signal);
+            await watchJob(fetched, controller.signal);
           } catch (err) {
             if (alive && !(err instanceof Error && err.name === "AbortError")) {
               if (
                 err instanceof ApiError &&
                 ["RESULT_EXPIRED", "JOB_NOT_FOUND"].includes(err.code)
               ) {
-                sessionStorage.removeItem(activeKey);
-                sessionStorage.removeItem(completedKey);
-                sessionStorage.removeItem(videoKey);
+                recoveryStorage?.removeItem(activeKey);
+                recoveryStorage?.removeItem(videoKey);
                 updateVideoContext(null);
                 setRecoverable(false);
                 setPhase("idle");
@@ -391,18 +572,87 @@ function DubbingToolContent({
     void init();
     return () => {
       alive = false;
-      controllerRef.current?.abort();
+      controller.abort();
     };
   }, [
     defaultTarget,
+    connectionAttempt,
+    requestedJob,
     watchJob,
     updateVideoContext,
     account.session?.id,
+    account.policy,
     account.error,
+    recoveryStorage,
+    fixedFixture,
   ]);
 
+  useEffect(() => {
+    if (!fixedFixture || localInput) return;
+    const controller = new AbortController();
+    setInitializing(true);
+    setError("");
+    setFile(null);
+    async function loadFixture() {
+      try {
+        const sample = dubbingSampleInput[fixtureMedia];
+        const response = await fetch(
+          separateSource ? separationSample[fixtureMedia] : sample.url,
+          { signal: controller.signal },
+        );
+        if (!response.ok)
+          throw new Error(
+            `The fixed test ${fixtureMedia} could not be loaded.`,
+          );
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        setCapabilities({
+          presetVoices: presetVoiceIds,
+          fishPresetVoices: true,
+          voiceCloning: {
+            provider: "fish",
+            enabled: true,
+            singleVoiceTest: false,
+            requiresConsentRecording: false,
+          },
+          languages: languages.map(({ code, name }) => ({
+            code,
+            name,
+            supportsSource: true,
+            supportsTarget: true,
+          })),
+          maxFileBytes: 100_000_000,
+          acceptedContentTypes: ["audio/mp4", "audio/mpeg", "audio/wav"],
+        });
+        setFile(new File([blob], sample.filename, { type: sample.type }));
+        setSampleKind(fixtureMedia);
+      } catch (err) {
+        if (!controller.signal.aborted) setError(errorMessage(err));
+      } finally {
+        if (!controller.signal.aborted) setInitializing(false);
+      }
+    }
+    void loadFixture();
+    return () => {
+      controller.abort();
+      controllerRef.current?.abort();
+    };
+  }, [
+    fixedFixture,
+    fixtureMedia,
+    separateSource,
+    connectionAttempt,
+    localInput,
+  ]);
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
   function chooseFile(next: File) {
-    if (busy || pending || (jobRef.current && !terminal(jobRef.current)))
+    if (
+      (fixedFixture && !flowOnly) ||
+      busy ||
+      pending ||
+      (jobRef.current && !terminal(jobRef.current))
+    )
       return;
     try {
       const contentType = validateFile(
@@ -416,6 +666,10 @@ function DubbingToolContent({
             ),
       );
       setSampleKind(null);
+      setExtractedAudio(undefined);
+      track("recording_selected", {
+        media: contentType.startsWith("video/") ? "video" : "audio",
+      });
       setFile(next);
       originalVideoRef.current = contentType.startsWith("video/") ? next : null;
       updateVideoContext(null);
@@ -425,28 +679,39 @@ function DubbingToolContent({
       jobRef.current = null;
       setRecoverable(false);
     } catch (err) {
+      track("recording_rejected");
+      if (!flowOnly) {
+        setFile(null);
+        setSampleKind(null);
+        originalVideoRef.current = null;
+      }
+      revealSubmitError.current = true;
       setError(errorMessage(err));
     }
   }
   async function useSample(media: "audio" | "video") {
-    if (initializing || loadingSample || busy || pending || recoverable) return;
+    if (
+      fixedFixture ||
+      initializing ||
+      loadingSample ||
+      busy ||
+      pending ||
+      recoverable
+    )
+      return;
     setLoadingSample(media);
     setError("");
     try {
-      const video = media === "video";
-      const response = await fetch(
-        video ? "/demo/english.mp4" : "/demo/english.wav",
-      );
+      const sample = dubbingSampleInput[media];
+      const response = await fetch(sample.url);
       if (!response.ok)
         throw new Error(
           "The sample is unavailable. Please choose your own recording.",
         );
       chooseFile(
-        new File(
-          [await response.blob()],
-          video ? "a-story-worth-sharing.mp4" : "a-story-worth-sharing.wav",
-          { type: video ? "video/mp4" : "audio/wav" },
-        ),
+        new File([await response.blob()], sample.filename, {
+          type: sample.type,
+        }),
       );
       setSource("en");
       setSampleKind(media);
@@ -457,7 +722,42 @@ function DubbingToolContent({
     }
   }
   async function submit(resume = false) {
-    if (busy) return;
+    if (busy || (fixedFixture && (!file || initializing))) return;
+    if (
+      !resume &&
+      (checkingFile ||
+        consentCheck.pending ||
+        fileError ||
+        readiness.error ||
+        readiness.checking)
+    )
+      return;
+    workspaceScrollRequested.current = true;
+    revealSubmitError.current = false;
+    if (fixedFixture) {
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      setError("");
+      setPhase("processing");
+      updateJob(previewJob("transcribing"));
+      try {
+        await sleep(600, controller.signal);
+        if (simulateFailure && voiceMode === "clone") {
+          updateJob(previewJob("failed"));
+          return;
+        }
+        updateJob(previewJob("translating"));
+        await sleep(600, controller.signal);
+        updateJob(previewJob("completed"));
+        if (file && /\.(mp4|mov)$/i.test(file.name))
+          setLocalVideo(fixedTestVideo);
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(errorMessage(cause));
+      } finally {
+        if (!controller.signal.aborted) setPhase("idle");
+      }
+      return;
+    }
     const controller = new AbortController();
     controllerRef.current = controller;
     setError("");
@@ -474,7 +774,7 @@ function DubbingToolContent({
         return;
       }
       const savedJob =
-        resume && !jobRef.current ? sessionStorage.getItem(activeKey) : null;
+        resume && !jobRef.current ? recoveryStorage?.getItem(activeKey) : null;
       if (savedJob) {
         await watchJob(
           await api.getJob(savedJob, controller.signal),
@@ -483,35 +783,33 @@ function DubbingToolContent({
         return;
       }
       if (!request) {
-        if (!file || !quota || !capabilities) return;
-        if (source === target)
+        if (api.mode === "live")
+          track("dubbing_started", { voice: cloning ? "clone" : "preset", target });
+        if (!file) throw new Error("Choose a recording to start a dub.");
+        if (!quota || !capabilities)
           throw new Error(
-            "Choose a different target language from the source language.",
+            "Dubbing couldn’t load your allowance. Reconnect and try again.",
           );
+        if (source === target) throw new Error(sameLanguageMessage);
         if (
-          !demo &&
+          showVoiceOptions &&
           voiceMode === "clone" &&
           consentRequired &&
           consentFiles.some((f) => !f)
         )
           throw new Error("Add a consent recording for each original speaker.");
-        if (!demo && voiceMode === "clone" && consentRequired)
-          for (const consent of consentFiles) {
-            validateFile(consent!, "audio", 2_000_000);
-            const info = await probeAudioDuration(consent!, {
-              signal: controller.signal,
-            });
-            if (info.durationSeconds > 30)
-              throw new Error("Use consent recordings up to 30 seconds.");
-          }
         const inputType = validateFile(file, kind);
         let upload = file;
+        let sourceHash: string | undefined;
+        let separationTicket: string | undefined;
         let timeline: VideoTimeline | undefined;
         if (inputType.startsWith("video/")) {
           setPhase("extracting");
           setLocalProgress(0);
           const extracted = await extractVideoAudio(file, {
-            preferM4a: capabilities.acceptedContentTypes.includes("audio/mp4"),
+            preferM4a:
+              !separateSource &&
+              capabilities.acceptedContentTypes.includes("audio/mp4"),
             maxDurationSeconds: quota.maxDurationSeconds,
             signal: controller.signal,
             onProgress: setLocalProgress,
@@ -519,15 +817,28 @@ function DubbingToolContent({
           upload = new File([extracted.buffer], extracted.filename, {
             type: extracted.contentType,
           });
+          setExtractedAudio(upload);
           timeline = extracted.timeline;
           setPhase("hashing");
-          const originalHash = await hashFile(file, controller.signal);
+          sourceHash = await hashFile(file, controller.signal);
           updateVideoContext({
             filename: file.name,
             sizeBytes: file.size,
-            sha256: originalHash,
+            sha256: sourceHash,
             timeline,
           });
+        }
+        setPhase("hashing");
+        if (separateSource) {
+          setPhase("separating");
+          const dialogue = await separation.prepareDialogue(
+            upload,
+            sourceHash ?? (await hashFile(file, controller.signal)),
+            controller.signal,
+          );
+          upload = dialogue.file;
+          separationTicket = dialogue.ticket;
+          setPhase("hashing");
         }
         const contentType = validateFile(
           upload,
@@ -538,16 +849,6 @@ function DubbingToolContent({
           throw new Error(
             "The service does not currently support this file format.",
           );
-        setPhase("hashing");
-        if (!timeline) {
-          const duration = await probeAudioDuration(upload, {
-            signal: controller.signal,
-          });
-          if (Math.ceil(duration.durationSeconds) > quota.maxDurationSeconds)
-            throw new Error(
-              `Choose a recording up to ${quota.maxDurationSeconds} seconds, or sign in for a longer recording.`,
-            );
-        }
         const sha256 = demo
           ? "0".repeat(64)
           : await hashFile(upload, controller.signal);
@@ -569,6 +870,7 @@ function DubbingToolContent({
           controller.signal,
         );
         const media = await api.completeUpload(ticket.id, controller.signal);
+        if (api.mode === "live") track("upload_completed");
         const requiredSeconds = Math.ceil(
           Math.max(media.durationSeconds, timeline?.durationSeconds || 0),
         );
@@ -577,7 +879,7 @@ function DubbingToolContent({
             `Choose a recording up to ${quota.maxDurationSeconds} seconds, or sign in for a longer recording.`,
           );
         const consentUploads: { speaker: number; uploadId: string }[] = [];
-        if (!demo && voiceMode === "clone" && consentRequired) {
+        if (showVoiceOptions && voiceMode === "clone" && consentRequired) {
           for (const [speaker, consent] of consentFiles.entries()) {
             const consentType = validateFile(consent!, "audio", 2_000_000);
             const consentHash = await hashFile(consent!, controller.signal);
@@ -605,8 +907,11 @@ function DubbingToolContent({
           sourceLanguage: source,
           targetLanguage: target,
           voiceTier: quota.voiceTier,
-          ...(!demo && voiceMode === "clone"
+          ...(showVoiceOptions && voiceMode === "clone"
             ? { voiceMode, ...(consentRequired ? { consentUploads } : {}) }
+            : {}),
+          ...(showVoiceOptions && voiceMode === "preset" && selectedPresetVoice
+            ? { presetVoice: selectedPresetVoice.id }
             : {}),
           ...(timeline ? { timeline } : {}),
         };
@@ -614,9 +919,10 @@ function DubbingToolContent({
         request = {
           input: { ...input, quoteId: quote.id },
           key: crypto.randomUUID(),
+          separationTicket,
         };
         setPending(request);
-        sessionStorage.setItem(pendingKey, JSON.stringify(request));
+        recoveryStorage?.setItem(pendingKey, JSON.stringify(request));
       }
       setPhase("creating");
       const created = await api.createJob(
@@ -624,15 +930,25 @@ function DubbingToolContent({
         request.key,
         controller.signal,
       );
+      if (api.mode === "live") track("job_created");
+      if (originalVideoRef.current) {
+        void saveJobSourceVideo(created.id, originalVideoRef.current);
+      }
       updateJob(created);
+      separation.attach(created.id, request.separationTicket);
       if (videoContextRef.current)
         updateVideoContext({ ...videoContextRef.current, jobId: created.id });
-      sessionStorage.removeItem(pendingKey);
+      recoveryStorage?.removeItem(pendingKey);
       setPending(null);
       request = null;
       await watchJob(created, controller.signal);
     } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") return;
+      if (controller.signal.aborted) return;
+      track("dubbing_interrupted", {
+        reason: err instanceof ApiError ? err.code : "other",
+      });
+      workspaceScrollRequested.current = false;
+      revealSubmitError.current = true;
       setError(errorMessage(err));
       if (
         err instanceof ApiError &&
@@ -658,18 +974,24 @@ function DubbingToolContent({
         err.status !== 429
       ) {
         setPending(null);
-        sessionStorage.removeItem(pendingKey);
+        recoveryStorage?.removeItem(pendingKey);
         request = null;
       }
       setRecoverable(
         (!!jobRef.current && !terminal(jobRef.current)) ||
-          !!sessionStorage.getItem(activeKey) ||
+          !!recoveryStorage?.getItem(activeKey) ||
           !!request,
       );
       setPhase("idle");
     }
   }
   async function cancel() {
+    if (fixedFixture) {
+      controllerRef.current?.abort();
+      setPhase("idle");
+      reset(true);
+      return;
+    }
     const current = jobRef.current;
     if (current && !terminal(current)) {
       try {
@@ -687,29 +1009,37 @@ function DubbingToolContent({
       phase === "hashing" ||
       phase === "uploading" ||
       phase === "extracting" ||
+      phase === "separating" ||
       phase === "merging"
     ) {
       controllerRef.current?.abort();
       setPhase("idle");
     }
   }
-  function reset() {
-    setFile(null);
+  function reset(keepRecording = false) {
+    if (!keepRecording) {
+      if (!fixedFixture) setFile(null);
+      originalVideoRef.current = null;
+      setSeparateSource(false);
+      separation.reset();
+    }
+    setExtractedAudio(undefined);
     setJob(null);
     jobRef.current = null;
     setError("");
     setRecoverable(false);
-    originalVideoRef.current = null;
     updateVideoContext(null);
     setLocalVideo(null);
-    sessionStorage.removeItem(activeKey);
-    sessionStorage.removeItem(completedKey);
-    if (new URLSearchParams(window.location.search).has("job")) {
+    recoveryStorage?.removeItem(activeKey);
+    if (
+      !fixedFixture &&
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("job")
+    ) {
       const url = new URL(window.location.href);
       url.searchParams.delete("job");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      router.replace(url.pathname + url.search + url.hash, { scroll: false });
     }
-    if (inputRef.current) inputRef.current.value = "";
   }
   async function retryLocalMerge() {
     if (!jobRef.current || busy) return;
@@ -752,23 +1082,102 @@ function DubbingToolContent({
       setPhase("idle");
     }
   }
-  async function refreshResult() {
-    if (!jobRef.current) return;
-    setRefreshingResult(true);
-    setError("");
-    try {
-      updateJob(await getApi().getJob(jobRef.current.id));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setRefreshingResult(false);
-    }
-  }
   const result =
     job?.status === "completed" &&
     (!videoContext || localVideo || (!busy && !initializing))
       ? job.result
       : null;
+  const failedJob = job?.status === "failed" ? job : null;
+  const activeJob = job && !terminal(job) ? job : null;
+  const failedStage = failedJob?.error?.stage;
+  const referenceFailure =
+    failedJob?.error?.code === "VOICE_REFERENCE_REQUIRED" ||
+    (failedJob?.error?.code === "PROCESSING_FAILED" &&
+      /^Speaker \d+ needs a clean, natural 10–30 second passage/.test(
+        failedJob.error.message,
+      ));
+  const stoppedAt = referenceFailure
+    ? "Voice reference check"
+    : failedStage && failureStages[failedStage];
+  const separation = useDubbingSeparation({
+    fixedFixture,
+    requested: separateSource,
+    completedId: job?.status === "completed" ? job.id : undefined,
+    storage: recoveryStorage,
+    storageKey: separationKey,
+  });
+  const workspaceActive = Boolean(
+    result ||
+    failedJob ||
+    activeJob ||
+    (busy &&
+      job &&
+      (phase === "processing" ||
+        phase === "merging" ||
+        job.status === "completed")),
+  );
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!workspaceActive || initializing) return;
+    if (window.location.hash === "#top" && !workspaceScrollRequested.current)
+      return;
+    workspaceScrollRequested.current = false;
+    workspaceRef.current?.scrollIntoView({ block: "start" });
+  }, [workspaceActive, initializing]);
+  const completedResult = job?.status === "completed" ? job.result : null;
+  const isExample = Boolean(
+    completedResult?.isDemo &&
+    (sampleKind ||
+      (!file &&
+        (!videoContext ||
+          videoContext.filename === "a-story-worth-sharing.mp4"))),
+  );
+  const sourceMedia = filePreview
+    ? {
+        url: filePreview,
+        video: Boolean(file && /\.(mp4|mov)$/i.test(file.name)),
+      }
+    : isExample
+      ? {
+          url: videoContext ? "/demo/english.mp4" : "/demo/english.wav",
+          video: Boolean(videoContext),
+        }
+      : undefined;
+  const renderedMedia = localVideo
+    ? { url: localVideo.url, video: true }
+    : completedResult
+      ? { url: completedResult.preview.url, video: false }
+      : undefined;
+  const activeProgress = busy
+    ? {
+        label:
+          phase === "processing" && job
+            ? labels[job.status]
+            : (
+                {
+                  extracting: "Preparing your recording",
+                  separating: "Separating dialogue from the source audio",
+                  hashing: "Preparing your recording",
+                  uploading: "Uploading your recording",
+                  creating: "Starting your task",
+                  processing: "Waiting to start",
+                  merging: "Finishing your video",
+                } as const
+              )[phase],
+        progress:
+          phase === "extracting" || phase === "merging"
+            ? localProgress
+            : phase === "uploading"
+              ? uploadProgress
+              : phase === "processing"
+                ? job?.progress || 0
+                : 0,
+        cancel: phase !== "creating" ? () => void cancel() : undefined,
+      }
+    : undefined;
+  const languageName = (code: string) =>
+    capabilities?.languages.find((language) => language.code === code)?.name ||
+    (code === "auto" ? "Auto-detect" : code.toUpperCase());
   const format =
     kind === "video"
       ? "MP4, MOV"
@@ -781,67 +1190,259 @@ function DubbingToolContent({
       : kind === "audio"
         ? ".mp3,.wav,.m4a"
         : ".mp4,.mov,.mp3,.wav,.m4a";
+  const loadedSample = filePreview && !workspaceActive && (
+    <div className="loaded-sample">
+      {sampleKind && (
+        <p role="status">
+          {fixedFixture ? (
+            `Fixed ${fixtureMedia} loaded. Click Dub ${fixtureMedia === "audio" ? "Audio" : "Video"} to open its saved result.`
+          ) : (
+            <>
+              {sampleKind === "video" ? "Video" : "Audio"} example loaded.
+              Preview it below, choose a language, then click Dub{" "}
+              {sampleKind === "video" ? "Video" : "Audio"}.
+              {quota?.kind === "guest" && !trialVerified
+                ? " Unlock your free trial to enable dubbing."
+                : ""}
+            </>
+          )}
+        </p>
+      )}
+      {sourceMedia?.video ? (
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          src={filePreview}
+          aria-label={
+            sampleKind ? "Loaded video example preview" : "Source video preview"
+          }
+        />
+      ) : (
+        <audio
+          controls
+          preload="metadata"
+          src={filePreview}
+          aria-label={
+            sampleKind ? "Loaded audio example preview" : "Source audio preview"
+          }
+        />
+      )}
+    </div>
+  );
+  const inlineError =
+    !workspaceActive && !!file && (!!quota || flowOnly) && !!capabilities;
+  const errorPanel = visibleError && (
+    <div
+      id={errorId}
+      ref={errorRef}
+      tabIndex={-1}
+      className="tool-error"
+      role="alert"
+    >
+      <p>{visibleError}</p>
+      {recoverable ? (
+        <button onClick={() => void submit(true)} disabled={busy}>
+          Resume / check status <RefreshCw size={13} />
+        </button>
+      ) : visibleError === readiness.error ? (
+        <button type="button" onClick={readiness.retry}>
+          Check service again
+        </button>
+      ) : !capabilities || (!quota && !fixedFixture) ? (
+        <button
+          disabled={initializing}
+          onClick={async () => {
+            setInitializing(true);
+            setError("");
+            if (!fixedFixture && !account.session) {
+              try {
+                await account.refresh();
+              } catch (cause) {
+                setError(errorMessage(cause));
+                setInitializing(false);
+                return;
+              }
+            }
+            reconnect((value) => value + 1);
+          }}
+        >
+          Reconnect <RefreshCw size={13} />
+        </button>
+      ) : visibleError === creditError ? (
+        <Link href="/pricing">
+          Explore credits <ArrowUpRight size={13} />
+        </Link>
+      ) : null}
+    </div>
+  );
+  const released = failedJob?.released;
+  const failureMessage = failedJob?.error?.message;
+  const failureNotice = failedJob && (
+    <div
+      id={errorId}
+      ref={errorRef}
+      tabIndex={-1}
+      className="dubbing-failure"
+      role="alert"
+    >
+      {stoppedAt && (
+        <p className="dubbing-failure-step">Stopped at {stoppedAt}</p>
+      )}
+      <p>
+        {(released
+          ? failureMessage?.replace(
+              / Your reservation (?:was|will be) returned\.$/,
+              "",
+            )
+          : failureMessage) ||
+          visibleError ||
+          "This recording couldn’t be processed."}
+      </p>
+      {referenceFailure && (
+        <p>
+          Try trimming to a clear passage or choosing another recording of the
+          same speaker. Your cloning settings are kept.
+        </p>
+      )}
+      {fixedFixture ? (
+        <p>Simulation only. No credits were used.</p>
+      ) : released?.kind === "trial" ? (
+        <p>Your free trial was restored.</p>
+      ) : released?.kind === "credits" ? (
+        <p>
+          {released.credits === 1
+            ? "1 reserved credit was returned."
+            : `${released.credits} reserved credits were returned.`}
+        </p>
+      ) : null}
+      <button type="button" disabled={busy} onClick={() => reset(true)}>
+        Review recording and settings
+      </button>
+    </div>
+  );
+  const statusNotice = activeJob && !busy && recoverable && visibleError && (
+    <div
+      id={errorId}
+      ref={errorRef}
+      tabIndex={-1}
+      className="dubbing-failure"
+      role="alert"
+    >
+      <p className="dubbing-failure-step">Couldn’t check the task status</p>
+      <p>
+        Last known step:{" "}
+        {failureStages[activeJob.status] || labels[activeJob.status]}
+      </p>
+      <p>{visibleError}</p>
+      <button type="button" onClick={() => void submit(true)}>
+        Check status
+      </button>
+    </div>
+  );
+  const workspaceNotice = failureNotice || statusNotice;
+
   return (
-    <div className="tool-wrap" id="dubbing-tool">
+    <div
+      className="tool-wrap"
+      ref={workspaceRef}
+      style={workspaceActive ? { maxWidth: 1100 } : undefined}
+    >
       <div className="tool-card">
         <div className="tool-card-heading">
           <span>
             <span className="live-dot" />{" "}
             {result
               ? "Your new voice is ready"
-              : "Let’s give your story a new voice"}
+              : failedJob
+                ? "Dubbing stopped"
+                : "Let’s give your story a new voice"}
           </span>
-          <span className="tool-free">
-            {demo ? "Interactive demo" : "Free to start"}
-          </span>
+          {!workspaceNotice && (
+            <span className="tool-free">
+              {localInput
+                ? "Local preview"
+                : fixedFixture
+                  ? `Fixed test ${fixtureMedia}`
+                  : demo
+                    ? "Interactive demo"
+                    : "Free to start"}
+            </span>
+          )}
         </div>
+        {workspaceActive && (
+          <DubbingWorkspace
+            key={job?.id || "preparing"}
+            heading={
+              result
+                ? fixedFixture
+                  ? "Fixed test result"
+                  : result.isDemo
+                    ? "Meet your sample result."
+                    : "Ready for a new audience."
+                : failedJob
+                  ? labels.failed
+                  : "Dubbing workspace"
+            }
+            filename={file?.name || videoContext?.filename}
+            original={sourceMedia}
+            dubbed={renderedMedia}
+            originalWave={
+              fixedFixture && separateSource
+                ? separationSample.audio
+                : isExample
+                  ? "/demo/english.wav"
+                  : extractedAudio
+            }
+            dubbedWave={completedResult?.preview.url}
+            separatedTracks={separation.tracks}
+            duration={
+              isExample
+                ? 8.867
+                : completedResult?.durationSeconds ||
+                  videoContext?.timeline.durationSeconds
+            }
+            offset={isExample ? 0 : videoContext?.timeline.audioOffsetSeconds}
+            script={completedResult?.segments}
+            sample={isExample && !fixedFixture}
+            sourceLanguage={languageName(
+              completedResult?.sourceLanguage || source,
+            )}
+            targetLanguage={languageName(
+              completedResult?.targetLanguage || target,
+            )}
+            status={job?.status}
+            loading={activeProgress}
+            notice={workspaceNotice}
+            onMediaError={() =>
+              setError(
+                "The preview could not be loaded. Refresh its links and try again.",
+              )
+            }
+          />
+        )}
         {result ? (
           <div className="result-panel">
-            <span className="success-icon">
-              <CheckCircle2 size={28} />
-            </span>
-            <h2>
-              {result.isDemo
-                ? "Meet your sample result."
-                : "Ready for a new audience."}
-            </h2>
             <p>
-              {result.isDemo
-                ? videoContext
-                  ? "This video uses a fixed Spanish audio sample. Your selected file has not been translated."
-                  : "This English → Spanish sample demonstrates the result player. Your selected file has not been translated."
-                : `${result.speakerCount} ${result.speakerCount === 1 ? "speaker" : "speakers"} · ${Math.ceil(result.durationSeconds / 60)} min · ${result.targetLanguage.toUpperCase()}`}
+              {fixedFixture
+                ? "Saved English-to-Spanish example. Your recording and voice settings were not sent for processing."
+                : result.isDemo
+                  ? videoContext
+                    ? "This video uses a fixed Spanish audio sample. Your selected file has not been translated."
+                    : "This English → Spanish sample demonstrates the result player. Your selected file has not been translated."
+                  : `${result.speakerCount} ${result.speakerCount === 1 ? "speaker" : "speakers"} · ${Math.ceil(result.durationSeconds / 60)} min · ${result.targetLanguage.toUpperCase()}${result.presetVoice ? ` · ${result.presetVoiceName || result.presetVoice}` : ""}`}
             </p>
-            {localVideo ? (
-              <video
-                className="result-video"
-                controls
-                preload="metadata"
-                src={localVideo.url}
-                aria-label="Dubbed video preview"
-                onError={() =>
-                  setError(
-                    "The preview could not be loaded. Refresh its links and try again.",
-                  )
-                }
-              />
-            ) : (
-              <audio
-                controls
-                preload="metadata"
-                src={result.preview.url}
-                aria-label="Dubbed audio preview"
-                onError={() =>
-                  setError(
-                    "The preview could not be loaded. Refresh its links and try again.",
-                  )
-                }
-              />
-            )}
+            {result.fallbackSpeakers?.length ? (
+              <p role="status">
+                We used a preset voice for {result.fallbackSpeakers.map(n => `Speaker ${n}`).join(", ")}
+                {" "}because we couldn’t find 10–30 seconds of clean, uninterrupted speech.
+              </p>
+            ) : null}
             <div className="result-actions">
               <a
                 className="button button-dark"
                 href={localVideo?.url || result.download.url}
+                onClick={() => track("download_clicked")}
                 download={localVideo?.filename || result.download.filename}
               >
                 <Download size={17} />
@@ -853,26 +1454,17 @@ function DubbingToolContent({
               </a>
               <button
                 className="button button-light"
-                onClick={reset}
+                onClick={() => reset()}
                 disabled={busy}
               >
                 <RefreshCw size={16} />
                 Dub another
               </button>
-              {!result.isDemo && (
-                <button
-                  className="button button-light"
-                  onClick={() => void refreshResult()}
-                  disabled={refreshingResult || busy}
-                >
-                  <RefreshCw size={16} />
-                  Refresh links
-                </button>
-              )}
               {localVideo && (
                 <a
                   className="button button-light"
                   href={result.download.url}
+                  onClick={() => track("download_clicked")}
                   download={result.download.filename}
                 >
                   <FileAudio2 size={16} />
@@ -880,6 +1472,24 @@ function DubbingToolContent({
                 </a>
               )}
             </div>
+            {separation.tracks && (!fixedFixture || !localInput) && (
+              <DubbingMix
+                key={job?.id}
+                tracks={separation.tracks}
+                voiceUrl={
+                  fixedFixture ? fixedTestVideo.audioUrl : result.download.url
+                }
+                duration={result.durationSeconds}
+                offset={videoContext?.timeline.audioOffsetSeconds ?? 0}
+                video={
+                  localVideo
+                    ? fixedFixture
+                      ? file
+                      : originalVideoRef.current
+                    : null
+                }
+              />
+            )}
             {videoContext && !localVideo && (
               <div className="video-recovery">
                 {busy ? (
@@ -929,71 +1539,45 @@ function DubbingToolContent({
               </small>
             )}
           </div>
-        ) : (
+        ) : requestedJob && job?.id !== requestedJob && !error ? (
+          <div className="result-panel" role="status">
+            <p>
+              <Loader2 size={16} className="spin" /> Loading your saved
+              recording…
+            </p>
+          </div>
+        ) : !workspaceActive ? (
           <>
             <div className="tool-body">
               <div className="upload-column">
-                <input
-                  ref={inputRef}
-                  id="recording-file"
-                  className="sr-only"
-                  type="file"
+                <RecordingUpload
+                  inputId="recording-file"
                   accept={accept}
-                  disabled={busy || !!loadingSample || !!pending || recoverable}
-                  onChange={(event) => {
-                    const next = event.target.files?.[0];
-                    if (next && !loadingSample) chooseFile(next);
-                    event.target.value = "";
-                  }}
+                  fileName={file?.name}
+                  prompt={`Drop your ${kind === "audio" ? "audio" : kind === "video" ? "video" : "video or audio"} here`}
+                  details={
+                    checkingFile
+                      ? "Checking duration and audio track…"
+                      : file
+                        ? `${(file.size / 1_000_000).toFixed(1)} MB${fileError ? "" : ` · Ready to ${demo ? "preview" : "dub"}`}`
+                        : quota || capabilities
+                          ? `${format} · Up to ${Math.round(Math.min(quota?.maxFileBytes || Infinity, capabilities?.maxFileBytes || Infinity) / 1_000_000)} MB`
+                          : format
+                  }
+                  disabled={
+                    (fixedFixture
+                      ? !flowOnly || initializing
+                      : account.loading) ||
+                    busy ||
+                    !!loadingSample ||
+                    !!pending ||
+                    recoverable
+                  }
+                  onFile={chooseFile}
                 />
-                <div
-                  className={`dropzone ${dragging ? "dragging" : ""} ${file ? "has-file" : ""}`}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!busy && !loadingSample) setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    const next = event.dataTransfer.files[0];
-                    if (next && !loadingSample) chooseFile(next);
-                  }}
-                >
-                  <div className="upload-art">
-                    <span className="upload-art-back">
-                      <AudioLines size={24} />
-                    </span>
-                    <span className="upload-art-front">
-                      {file ? <Check size={27} /> : <Upload size={27} />}
-                    </span>
-                  </div>
-                  <strong>
-                    {file
-                      ? file.name
-                      : `Drop your ${kind === "audio" ? "audio" : kind === "video" ? "video" : "video or audio"} here`}
-                  </strong>
-                  <span className="dropzone-meta">
-                    {file
-                      ? `${(file.size / 1_000_000).toFixed(1)} MB · Ready to ${demo ? "preview" : "dub"}`
-                      : quota || capabilities
-                        ? `${format} · Up to ${Math.round(Math.min(quota?.maxFileBytes || Infinity, capabilities?.maxFileBytes || Infinity) / 1_000_000)} MB`
-                        : format}
-                  </span>
-                  <button
-                    className="choose-button"
-                    disabled={
-                      busy || !!loadingSample || !!pending || recoverable
-                    }
-                    onClick={() => inputRef.current?.click()}
-                  >
-                    {file ? "Choose another file" : "Choose a file"}
-                    <ArrowUpRight size={14} />
-                  </button>
-                </div>
                 <span className="file-security">
                   <LockKeyhole size={12} />
-                  {demo
+                  {demo || fixedFixture
                     ? "Your files stay on this device"
                     : "Private upload. Secure download."}
                 </span>
@@ -1008,11 +1592,18 @@ function DubbingToolContent({
                     id="source-language"
                     value={source}
                     disabled={
-                      busy || !!loadingSample || !!pending || recoverable
+                      (fixedFixture && !flowOnly) ||
+                      busy ||
+                      !!loadingSample ||
+                      !!pending ||
+                      recoverable
                     }
-                    onChange={(e) => setSource(e.target.value)}
+                    onChange={(e) => {
+                      setSource(e.target.value);
+                      if (error === sameLanguageMessage) setError("");
+                    }}
                   >
-                    <option value="auto">Auto-detect language</option>
+                    <option value="auto">Auto-detect</option>
                     {capabilities?.languages
                       .filter((l) => l.supportsSource)
                       .map((l) => (
@@ -1034,8 +1625,17 @@ function DubbingToolContent({
                   <select
                     id="target-language"
                     value={target}
-                    disabled={busy || !!pending || recoverable || !capabilities}
-                    onChange={(e) => setTarget(e.target.value)}
+                    disabled={
+                      (fixedFixture && !flowOnly) ||
+                      busy ||
+                      !!pending ||
+                      recoverable ||
+                      !capabilities
+                    }
+                    onChange={(e) => {
+                      setTarget(e.target.value);
+                      if (error === sameLanguageMessage) setError("");
+                    }}
                   >
                     {capabilities ? (
                       capabilities.languages
@@ -1046,208 +1646,124 @@ function DubbingToolContent({
                           </option>
                         ))
                     ) : (
-                      <option value={target}>Loading languages…</option>
+                      <option value={target}>
+                        {initializing
+                          ? "Loading languages…"
+                          : "Languages unavailable"}
+                      </option>
                     )}
                   </select>
                   <ChevronDown size={14} />
                 </div>
-                {!demo && (
-                  <>
-                    <label
-                      className="field-label target-label"
-                      htmlFor="voice-mode"
-                    >
-                      Voice
-                    </label>
-                    <div className="select-wrap">
-                      <AudioLines size={16} />
-                      <select
-                        id="voice-mode"
-                        value={voiceMode}
-                        disabled={
-                          busy || !!loadingSample || !!pending || recoverable
-                        }
-                        onChange={(e) =>
-                          setVoiceMode(e.target.value as VoiceMode)
-                        }
-                      >
-                        <option value="preset">Preset voices</option>
-                        <option
-                          value="clone"
-                          disabled={
-                            capabilities?.voiceCloning?.enabled === false ||
-                            capabilities?.voiceCloning?.singleVoiceTest === true
-                          }
-                        >
-                          Clone original voice
-                        </option>
-                      </select>
-                      <ChevronDown size={14} />
-                    </div>
-                    {voiceMode === "clone" &&
-                      capabilities?.voiceCloning?.singleVoiceTest && (
-                        <p className="clone-consents">
-                          Voice cloning is currently unavailable. Choose a
-                          preset voice to continue.
-                        </p>
-                      )}
-                    {capabilities?.maxSpeakers === 1 &&
-                      !capabilities?.voiceCloning?.singleVoiceTest && (
-                        <p className="clone-consents">
-                          Choose a clear recording with one speaker. Background
-                          music is replaced by the new voice track.
-                        </p>
-                      )}
-                    {voiceMode === "clone" &&
-                      !capabilities?.voiceCloning?.singleVoiceTest &&
-                      !consentRequired && (
-                        <p className="clone-consents">
-                          Include a clear 10–30 second passage of the original
-                          speaker for voice cloning.
-                        </p>
-                      )}
-                    {voiceMode === "clone" && consentRequired && (
-                      <div className="clone-consents">
-                        <p>
-                          Each original speaker must record their consent. List
-                          speakers in the order they first speak.
-                        </p>
-                        <details>
-                          <summary>What to record</summary>
-                          <p>
-                            Record the following statement in your own voice, in
-                            English or Chinese. MP3 or WAV, up to 30 seconds and
-                            2 MB.
-                          </p>
-                          <blockquote>
-                            I am the owner of this voice and I consent to Google
-                            using this voice to create a synthetic voice model.
-                          </blockquote>
-                          <blockquote>
-                            我是此声音的拥有者并授权谷歌使用此声音创建语音合成模型
-                          </blockquote>
-                        </details>
-                        {consentFiles.map((consent, speaker) => (
-                          <label key={speaker} className="consent-file-label">
-                            Speaker {speaker + 1} consent
-                            {consent ? ` · ${consent.name}` : ""}
-                            <input
-                              type="file"
-                              accept=".wav,.mp3"
-                              disabled={
-                                busy ||
-                                !!loadingSample ||
-                                !!pending ||
-                                recoverable
-                              }
-                              onChange={(e) => {
-                                const next = e.target.files?.[0] || null;
-                                setConsentFiles((files) =>
-                                  files.map((f, i) =>
-                                    i === speaker ? next : f,
-                                  ),
-                                );
-                              }}
-                            />
-                          </label>
-                        ))}
-                        <div className="consent-actions">
-                          <button
-                            type="button"
-                            disabled={
-                              busy ||
-                              !!pending ||
-                              recoverable ||
-                              consentFiles.length >= 8
-                            }
-                            onClick={() =>
-                              setConsentFiles((files) => [...files, null])
-                            }
-                          >
-                            Add speaker
-                          </button>
-                          {consentFiles.length > 1 && (
-                            <button
-                              type="button"
-                              disabled={
-                                busy ||
-                                !!loadingSample ||
-                                !!pending ||
-                                recoverable
-                              }
-                              onClick={() =>
-                                setConsentFiles((files) => files.slice(0, -1))
-                              }
-                            >
-                              Remove last speaker
-                            </button>
-                          )}
-                        </div>
-                        <p>
-                          We choose a clean 10–30 second passage from your
-                          recording for each voice. Recordings with too little
-                          clear speech cannot be cloned.
-                        </p>
-                      </div>
-                    )}
-                  </>
+                {showVoiceOptions && (
+                  <DubbingVoiceSettings
+                    voice={voice}
+                    disabled={
+                      busy || !!loadingSample || !!pending || recoverable
+                    }
+                    checkingConsent={consentCheck.pending}
+                    fixedFixture={fixedFixture}
+                  />
                 )}
-                <button
-                  className="dub-button"
-                  disabled={
-                    !file ||
-                    !!loadingSample ||
-                    busy ||
-                    initializing ||
-                    !quota ||
-                    !capabilities ||
-                    recoverable ||
-                    !!pending ||
-                    (!demo &&
-                      voiceMode === "clone" &&
-                      (capabilities?.voiceCloning?.singleVoiceTest ||
-                        (consentRequired && consentFiles.some((f) => !f)))) ||
-                    (quota.kind === "guest"
-                      ? !trialVerified
-                      : quota.availableCredits <
-                        (account.policy?.minimumCredits || 1))
-                  }
-                  onClick={() => void submit()}
-                >
-                  {busy ? (
-                    <>
-                      <Loader2 size={17} className="spin" />
-                      {phase === "hashing"
-                        ? "Preparing your file"
-                        : phase === "extracting"
+                <div className="dub-action">
+                  <button
+                    className="dub-button"
+                    type="button"
+                    aria-describedby={
+                      inlineError && visibleError ? errorId : undefined
+                    }
+                    disabled={
+                      !file ||
+                      checkingFile ||
+                      readiness.checking ||
+                      !!readiness.error ||
+                      consentCheck.pending ||
+                      !!fileError ||
+                      (flowOnly && !!error) ||
+                      !!loadingSample ||
+                      busy ||
+                      initializing ||
+                      (!fixedFixture && !quota) ||
+                      !capabilities ||
+                      recoverable ||
+                      !!pending ||
+                      (!fixedFixture &&
+                        voiceMode === "preset" &&
+                        presetUnavailable) ||
+                      (!fixedFixture &&
+                        separateSource &&
+                        separation.availability !== true) ||
+                      (showVoiceOptions &&
+                        voiceMode === "clone" &&
+                        (capabilities?.voiceCloning?.singleVoiceTest ||
+                          (consentRequired && consentFiles.some((f) => !f)))) ||
+                      (!fixedFixture &&
+                        !!quota &&
+                        (quota.kind === "guest"
+                          ? !trialVerified
+                          : quota.availableCredits <
+                            (account.policy?.minimumCredits || 1)))
+                    }
+                    onClick={() => void submit()}
+                  >
+                    {busy ? (
+                      <>
+                        <Loader2 size={17} className="spin" />
+                        {phase === "hashing"
                           ? "Preparing your file"
-                          : phase === "merging"
-                            ? "Finishing your video"
-                            : phase === "uploading"
-                              ? `Uploading ${uploadProgress}%`
-                              : phase === "creating"
-                                ? "Starting your dub"
-                                : "Dubbing in progress"}
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles size={17} />
-                      Dub{" "}
-                      {kind === "audio" || file?.type.startsWith("audio/")
-                        ? "Audio"
-                        : "Video"}
-                      {quota?.kind === "guest" ? " Free" : ""}
-                      <ArrowRight size={17} />
-                    </>
+                          : phase === "extracting"
+                            ? "Preparing your file"
+                            : phase === "separating"
+                              ? "Separating source dialogue"
+                              : phase === "merging"
+                                ? "Finishing your video"
+                                : phase === "uploading"
+                                  ? `Uploading ${uploadProgress}%`
+                                  : phase === "creating"
+                                    ? "Starting your dub"
+                                    : "Dubbing in progress"}
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={17} />
+                        Dub{" "}
+                        {kind === "audio" || file?.type.startsWith("audio/")
+                          ? "Audio"
+                          : "Video"}
+                        {quota?.kind === "guest" && !fixedFixture
+                          ? " Free"
+                          : ""}
+                        <ArrowRight size={17} />
+                      </>
+                    )}
+                  </button>
+                  {activeProgress && !workspaceActive && (
+                    <div className="dub-preparing">
+                      <progress
+                        value={activeProgress.progress}
+                        max={100}
+                        aria-label={activeProgress.label}
+                      />
+                      {phase !== "creating" && phase !== "processing" && (
+                        <button type="button" onClick={() => void cancel()}>
+                          Cancel
+                        </button>
+                      )}
+                    </div>
                   )}
-                </button>
+                  {inlineError && errorPanel}
+                </div>
                 <span className="allowance">
-                  {quota ? (
+                  {readiness.checking ? (
+                    "Checking the dubbing service…"
+                  ) : fixedFixture ? (
+                    "Saved Spanish sample · No API requests"
+                  ) : quota ? (
                     <>
                       <span className="allowance-dot" />
                       {quota.kind === "guest"
                         ? `${quota.trial?.maxDurationSeconds || 30}s free trial · ${quota.trial?.remainingUses || 0} ${quota.trial?.remainingUses === 1 ? "try" : "tries"} left`
-                        : `${quota.availableCredits} credits available${quota.reservedCredits ? ` · ${quota.reservedCredits} reserved` : ""}`}
+                        : `${quota.availableCredits} credits available${estimatedCredits !== null ? ` · Estimated cost ${estimatedCredits} credits` : ""}${quota.reservedCredits ? ` · ${quota.reservedCredits} reserved` : ""}`}
                     </>
                   ) : initializing ? (
                     "Loading your allowance…"
@@ -1255,76 +1771,30 @@ function DubbingToolContent({
                     "Allowance unavailable"
                   )}
                 </span>
-              </div>
-            </div>
-            {sampleKind && samplePreview && !busy && (
-              <div className="loaded-sample">
-                <p role="status">
-                  {sampleKind === "video" ? "Video" : "Audio"} example loaded.
-                  Preview it below, choose a language, then click Dub{" "}
-                  {sampleKind === "video" ? "Video" : "Audio"}.
-                  {quota?.kind === "guest" && !trialVerified
-                    ? " Unlock your free trial to enable dubbing."
-                    : ""}
-                </p>
-                {sampleKind === "video" ? (
-                  <video
-                    controls
-                    playsInline
-                    preload="metadata"
-                    src={samplePreview}
-                    aria-label="Loaded video example preview"
+                {seedToolsEnabled && <label className="dubbing-separation-option">
+                  <input
+                    type="checkbox"
+                    checked={separateSource}
+                    disabled={busy || !!pending || recoverable}
+                    onChange={(event) => {
+                      if (fixedFixture && !localInput) setInitializing(true);
+                      setSeparateSource(event.target.checked);
+                    }}
                   />
-                ) : (
-                  <audio
-                    controls
-                    preload="metadata"
-                    src={samplePreview}
-                    aria-label="Loaded audio example preview"
-                  />
-                )}
-              </div>
-            )}
-            {busy && (
-              <div className="processing" role="status" aria-live="polite">
-                <div>
                   <span>
-                    {phase === "processing" && job
-                      ? labels[job.status]
-                      : phase === "hashing"
-                        ? "Preparing your recording"
-                        : phase === "extracting"
-                          ? "Preparing your recording"
-                          : phase === "merging"
-                            ? "Finishing your video"
-                            : phase === "creating"
-                              ? "Starting your task"
-                              : "Uploading your recording"}
+                    <strong>Separate source audio (+5 credits/min)</strong>
+                    <small>
+                      {!fixedFixture &&
+                      separateSource &&
+                      separation.availability === false
+                        ? "Audio separation is unavailable. Uncheck this option to dub the original mix."
+                        : "Uses 5 extra credits/min. Dub the dialogue, then preview and export a mix with the original music and effects."}
+                    </small>
                   </span>
-                  {(phase === "hashing" ||
-                    phase === "extracting" ||
-                    phase === "uploading" ||
-                    phase === "processing" ||
-                    phase === "merging") && (
-                    <button onClick={() => void cancel()}>
-                      <X size={14} />
-                      Cancel
-                    </button>
-                  )}
-                </div>
-                <progress
-                  value={
-                    phase === "extracting" || phase === "merging"
-                      ? localProgress
-                      : phase === "uploading"
-                        ? uploadProgress
-                        : job?.progress || 0
-                  }
-                  max={100}
-                  aria-label="Dubbing progress"
-                />
+                </label>}
               </div>
-            )}
+              {loadedSample}
+            </div>
             {quota?.kind === "guest" &&
               !!quota.trial?.remainingUses &&
               !trialVerified &&
@@ -1381,6 +1851,7 @@ function DubbingToolContent({
                       type="button"
                       onClick={() => void useSample(media)}
                       disabled={
+                        fixedFixture ||
                         busy ||
                         initializing ||
                         !!pending ||
@@ -1403,7 +1874,7 @@ function DubbingToolContent({
               </div>
             </div>
           </>
-        )}
+        ) : null}
         {!result &&
           quota &&
           (quota.kind === "guest"
@@ -1422,41 +1893,27 @@ function DubbingToolContent({
               </Link>
             </div>
           )}
-        {error && (
-          <div className="tool-error" role="alert">
-            <p>{error}</p>
-            {recoverable ? (
-              <button onClick={() => void submit(true)} disabled={busy}>
-                Resume / check status <RefreshCw size={13} />
-              </button>
-            ) : !capabilities || !quota ? (
-              <button onClick={() => window.location.reload()}>
-                Reconnect <RefreshCw size={13} />
-              </button>
-            ) : !result ? (
-              <Link href={quota.kind === "guest" ? "/register" : "/pricing"}>
-                {quota.kind === "guest" ? "Create account" : "Explore credits"}{" "}
-                <ArrowUpRight size={13} />
-              </Link>
-            ) : null}
-          </div>
-        )}
+        {!workspaceNotice && !inlineError && errorPanel}
       </div>
-      <div className="tool-caption">
-        {demo ? (
-          <>
-            <span className="demo-dot" />
-            Demo preview · No files are uploaded or translated. Results use a
-            fixed Spanish sample.
-          </>
-        ) : (
-          <>
-            <Film size={13} />
-            <FileAudio2 size={13} />
-            Preview your dub here, then download and share it.
-          </>
-        )}
-      </div>
+      {!workspaceNotice && (
+        <div className="tool-caption">
+          {fixedFixture ? (
+            "Flow preview uses a saved Spanish dub. File and voice choices do not change the sample."
+          ) : demo ? (
+            <>
+              <span className="demo-dot" />
+              Demo preview · No files are uploaded or translated. Results use a
+              fixed Spanish sample.
+            </>
+          ) : (
+            <>
+              <Film size={13} />
+              <FileAudio2 size={13} />
+              Preview your dub here, then download and share it.
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

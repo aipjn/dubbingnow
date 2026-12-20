@@ -128,8 +128,9 @@ test("guest audio longer than 30 seconds is rejected before a task starts", asyn
   await page
     .locator("#recording-file")
     .setInputFiles({ name: "long.wav", mimeType: "audio/wav", buffer: bytes });
-  await page.getByRole("button", { name: "Dub Audio Free" }).click();
-  await expect(page.locator(".tool-error")).toContainText("up to 30 seconds");
+  await expect(page.locator(".tool-error")).toContainText("30-second limit");
+  await expect(page.getByRole("button", { name: "Dub Audio Free" })).toBeDisabled();
+  await expect(page.getByRole("region", {name:"Dubbing workspace"})).toHaveCount(0);
   await expect(
     page.getByText("30s free trial", { exact: false }),
   ).toContainText("1 try left");

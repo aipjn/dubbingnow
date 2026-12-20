@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { languages } from "../lib/catalog";
+import type { PresetVoice } from "../lib/preset-voices";
+import { isPresetVoice, supportsPresetLanguage } from "./preset-voice-catalog";
 const codes = new Set<string>(languages.map((l) => l.code));
 const language = z.string().refine((s) => codes.has(s), "Unsupported language");
 const tier = z.enum(["standard", "high_fidelity"]);
@@ -23,6 +25,9 @@ function validVoice(r: {
     : uploads.length === 0;
 }
 export const emptyBody = z.object({}).strict();
+export const checkoutBody = z
+  .object({ planId: z.enum(["starter_pack", "creator", "studio"]) })
+  .strict();
 export const humanBody = z
   .object({ token: z.string().min(1).max(2048) })
   .strict();
@@ -63,6 +68,7 @@ export const quoteBody = z
     targetLanguage: language,
     voiceTier: tier,
     voiceMode: z.enum(["preset", "clone"]).optional(),
+    presetVoice: z.custom<PresetVoice>(isPresetVoice, "Unknown preset voice").optional(),
     consentUploads: z.array(consent).min(1).max(8).optional(),
     timeline: timelineBody.optional(),
   })
@@ -71,6 +77,14 @@ export const quoteBody = z
     validVoice,
     "Cloning requires a distinct consent upload for each speaker",
   )
+  .refine((r) => r.voiceMode !== "clone" || !r.presetVoice, {
+    path: ["presetVoice"],
+    message: "Choose a preset voice only in preset mode.",
+  })
+  .refine((r) => supportsPresetLanguage(r.presetVoice, r.targetLanguage), {
+    path: ["presetVoice"],
+    message: "Choose a preset voice available in the target language.",
+  })
   .refine(
     (r) => r.sourceLanguage !== r.targetLanguage,
     "Choose a different target language",
@@ -82,6 +96,14 @@ export const jobBody = z
     validVoice,
     "Cloning requires a distinct consent upload for each speaker",
   )
+  .refine((r) => r.voiceMode !== "clone" || !r.presetVoice, {
+    path: ["presetVoice"],
+    message: "Choose a preset voice only in preset mode.",
+  })
+  .refine((r) => supportsPresetLanguage(r.presetVoice, r.targetLanguage), {
+    path: ["presetVoice"],
+    message: "Choose a preset voice available in the target language.",
+  })
   .refine((r) => r.sourceLanguage !== r.targetLanguage);
 export const policyBody = z
   .object({

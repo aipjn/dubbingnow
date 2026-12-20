@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DubbingTool } from "@/components/dubbing-tool";
+import { DubbingWorkbench } from "@/components/dubbing-workbench";
+import styles from "@/components/dubbing-workbench.module.css";
 import { Breadcrumbs } from "@/components/shell";
 import { Faq, HowItWorks, JsonLd, ToolLinks } from "@/components/content";
 import { commonFaqs, languages } from "@/lib/catalog";
@@ -70,7 +71,7 @@ export async function generateMetadata({
           `Dub Video to ${l.name} Online | DubbingNow`,
         description:
           languageContent[l.slug]?.description ||
-          `Translate clear, single-speaker video or audio into ${l.name} with AI dubbing. Choose a preset or cloned voice and review the translated audio online.`,
+          `Translate video or audio into ${l.name} with AI dubbing for up to four speakers. Choose a preset or cloned voice and review the translated audio online.`,
         alternates: {
           canonical: `/languages/${l.slug}/dub-video-to-${l.slug}`,
         },
@@ -98,7 +99,7 @@ export default async function LanguagePage({
         name={content ? `${l.name} Dubbing` : `Dub Video to ${l.name}`}
         description={
           content?.description ||
-          `AI dubbing into ${l.name} for clear, single-speaker recordings.`
+          `AI dubbing into ${l.name} for videos and audio with up to four speakers.`
         }
         path={`/languages/${l.slug}/dub-video-to-${l.slug}`}
         breadcrumbs={[
@@ -109,7 +110,7 @@ export default async function LanguagePage({
       <Breadcrumbs
         items={[{ name: "Languages", href: "/languages" }, { name: l.name }]}
       />
-      <section className="hero tool-hero container">
+      <section className={`hero tool-hero container ${styles.workbenchHero}`}>
         <span className="eyebrow">
           {l.flag} YOUR STORY, IN {l.native.toUpperCase()}
         </span>
@@ -126,9 +127,9 @@ export default async function LanguagePage({
         </h1>
         <p className="hero-description">
           {content?.intro ||
-            `Make your next video speak ${l.name}. AI dubbing for clear, single-speaker recordings, with a preset or cloned voice and an audio preview to review before downloading.`}
+            `Make your next video speak ${l.name}. AI dubbing for recordings with up to four speakers, with a preset or cloned voice and an audio preview to review before downloading.`}
         </p>
-        <DubbingTool defaultTarget={l.code} />
+        <DubbingWorkbench defaultTarget={l.code} />
       </section>
       {l.code === "hi" && (
         <section className="tool-intro container">

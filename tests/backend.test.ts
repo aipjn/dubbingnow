@@ -11,8 +11,10 @@ import { Backend } from "../server/backend";
 import { Store, type Actor } from "../server/store";
 import type { ServerConfig } from "../server/config";
 import { makeIdentityVerifier, makeHumanVerifier } from "../server/auth";
-import { hash } from "../server/validation";
+import { hash, jobBody, quoteBody } from "../server/validation";
 import { wavHeader, probe, runMedia } from "../server/media";
+import { dubRecording } from "../server/dubbing-pipeline";
+import { checkSpeakerCount } from "../server/errors";
 import { Processor } from "../server/processor";
 import { GoogleProvider } from "../server/providers/google";
 import { HttpDubbingApi } from "../lib/api/http";
@@ -259,6 +261,38 @@ test("an ambiguous publish response never cancels work already claimed by a cons
     );
   } finally {
     await f.close();
+  }
+});
+
+test("preset quotes and jobs accept known voices in their supported languages", () => {
+  const input = {
+    uploadId: randomUUID(),
+    sourceLanguage: "en",
+    targetLanguage: "es",
+    voiceTier: "standard",
+  };
+  const fish = "fish:d85aae3c4f4d4c70860997c27554f533";
+  for (const schema of [quoteBody, jobBody]) {
+    const request =
+      schema === quoteBody ? input : { ...input, quoteId: randomUUID() };
+    assert.ok(schema.safeParse(request).success);
+    assert.ok(schema.safeParse({ ...request, presetVoice: "Sulafat" }).success);
+    assert.ok(schema.safeParse({ ...request, presetVoice: fish }).success);
+    assert.equal(
+      schema.safeParse({ ...request, presetVoice: fish, voiceMode: "clone" })
+        .success,
+      false,
+    );
+    assert.equal(
+      schema.safeParse({ ...request, presetVoice: fish, targetLanguage: "ja" })
+        .success,
+      false,
+    );
+    assert.equal(
+      schema.safeParse({ ...request, presetVoice: `fish:${randomUUID()}` })
+        .success,
+      false,
+    );
   }
 });
 
@@ -532,7 +566,124 @@ test("clone jobs use one stateless same-speaker voice, validate owned consent be
   }
 });
 
-test("clone reference failure has no preset fallback and refunds once", async () => {
+test("default speaker limit accepts four and rejects five", () => {
+  checkSpeakerCount(4);
+  assert.throws(() => checkSpeakerCount(5), /at most 4 speakers/);
+});
+
+test("four clean speakers each use their own clone", async () => {
+  const f = await fixture();
+  try {
+    const source = path.join(f.dir, "four.wav");
+    await writeFile(source, audio(48));
+    const speakers = [0, 1, 2, 3];
+    const result = await dubRecording(
+      f.c,
+      {
+        requiresConsentRecording: false,
+        transcribe: async () => ({
+          language: "en",
+          segments: speakers.map((speaker) => ({
+            start: speaker * 12,
+            end: (speaker + 1) * 12,
+            speaker,
+            text: "Each speaker has a clean and distinct passage.",
+            referenceQuality: {
+              cleanSpeech: true,
+              naturalDelivery: true,
+              overlappingSpeech: false,
+            },
+          })),
+        }),
+        translate: async (segments) => segments,
+        replicate: async (_audio, _consent, _signal, _text, speaker) =>
+          `clone-${speaker}`,
+        speak: async (
+          _text,
+          speaker,
+          _tier,
+          _lang,
+          _signal,
+          _presentation,
+          voice,
+        ) => {
+          assert.equal(voice, `clone-${speaker}`);
+          return audio();
+        },
+      },
+      {
+        source,
+        audioDuration: 48,
+        duration: 48,
+        offset: 0,
+        sourceLanguage: "en",
+        targetLanguage: "es",
+        tier: "standard",
+        mode: "clone",
+        consentFiles: new Map(),
+        dir: f.dir,
+      },
+      new AbortController().signal,
+    );
+    assert.equal(result.speakerCount, 4);
+    assert.equal(result.report.references.length, 4);
+    assert.deepEqual(result.report.fallbackSpeakers, []);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Fish inline clones directly from speaker speech without rejecting on missing quality flags", async () => {
+  const f = await fixture();
+  try {
+    f.c.cloneProvider = "fish";
+    f.c.fishVoiceMode = "inline";
+    f.c.fishKey = "mock";
+    f.c.googleKey = "mock";
+    const input = {
+      uploadId: await upload(f.backend, "user", audio(18)),
+      sourceLanguage: "en",
+      targetLanguage: "es",
+      voiceTier: "standard",
+      voiceMode: "clone",
+    };
+    const quote = (await call(f.backend, "POST", "jobs/quote", "user", input))
+      .body;
+    const created = (
+      await call(
+        f.backend,
+        "POST",
+        "jobs",
+        "user",
+        { ...input, quoteId: quote.id },
+        randomUUID(),
+      )
+    ).body;
+    let fishCalls = 0;
+    const provider = new FishDubbingProvider(f.c, async (url) => {
+      fishCalls++;
+      assert.match(String(url), /api\.fish\.audio\/v1\/tts/);
+      return new Response(new Uint8Array(audio()), {
+        status: 200,
+        headers: { "Content-Type": "audio/wav" },
+      });
+    });
+    provider.transcribe = async () => ({
+      language: "en",
+      segments: [{ start: 0, end: 18, speaker: 0, text: "No quality flags." }],
+    });
+    provider.translate = async (segments) => segments;
+    await new Processor(f.store, f.backend.storage, provider).runOnce();
+    const job = (await call(f.backend, "GET", `jobs/${created.id}`, "user"))
+      .body;
+    assert.equal(job.status, "completed");
+    assert.equal(fishCalls, 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("clone proceeds with best speaker window even without quality flags and never falls back to preset", async () => {
   const f = await fixture();
   try {
     const input = {
@@ -543,6 +694,7 @@ test("clone reference failure has no preset fallback and refunds once", async ()
       voiceMode: "clone",
       consentUploads: [
         { speaker: 0, uploadId: await upload(f.backend, "user") },
+        { speaker: 1, uploadId: await upload(f.backend, "user", audio(3)) },
       ],
     };
     const quote = (await call(f.backend, "POST", "jobs/quote", "user", input))
@@ -558,11 +710,23 @@ test("clone reference failure has no preset fallback and refunds once", async ()
       )
     ).body;
     let calls = 0;
+    const spoken = new Map<number, string | undefined>();
     await new Processor(f.store, f.backend.storage, {
       transcribe: async () => ({
         language: "en",
         segments: [
-          { start: 0, end: 18, speaker: 0, text: "No quality flags." },
+          {
+            start: 0,
+            end: 12,
+            speaker: 0,
+            text: "This is a clear sentence with enough varied speech.",
+            referenceQuality: {
+              cleanSpeech: true,
+              naturalDelivery: true,
+              overlappingSpeech: false,
+            },
+          },
+          { start: 12, end: 18, speaker: 1, text: "No quality flags." },
         ],
       }),
       translate: async (s) => s,
@@ -570,20 +734,26 @@ test("clone reference failure has no preset fallback and refunds once", async ()
         calls++;
         return "voicekey_test";
       },
-      speak: async () => {
-        calls++;
+      speak: async (
+        _,
+        speaker,
+        _tier,
+        language,
+        _signal,
+        _presentation,
+        voice,
+      ) => {
+        assert.equal(language, "es");
+        spoken.set(speaker, voice);
         return audio();
       },
     }).runOnce();
-    assert.equal(calls, 0);
-    assert.equal(
-      (await call(f.backend, "GET", `jobs/${created.id}`, "user")).body.status,
-      "failed",
-    );
-    assert.equal(
-      (await call(f.backend, "GET", "quota", "user")).body.availableCredits,
-      500,
-    );
+    const job = (await call(f.backend, "GET", `jobs/${created.id}`, "user"))
+      .body;
+    assert.equal(job.status, "completed");
+    assert.equal(calls, 2);
+    assert.equal(spoken.get(0), "voicekey_test");
+    assert.equal(spoken.get(1), "voicekey_test");
   } finally {
     await f.close();
   }
@@ -976,6 +1146,9 @@ test("worker uses Google request adapter, real FFmpeg timing and signed range do
     assert.equal(job.status, "completed");
     assert.equal(job.result.isDemo, false);
     assert.equal(job.result.durationSeconds, 3);
+    assert.deepEqual(job.result.segments, [
+      { start: 1, end: 2, originalText: "Hello.", translatedText: "Hola." },
+    ]);
     assert.equal(
       (await probe(f.c, f.backend.storage.file(job.id, "result"))).duration,
       3,
@@ -1241,19 +1414,12 @@ test("real HTTP client and server complete a guest audio job; failed guest tasks
     logout: async () => {},
   });
   try {
-    const session = await api.getSession();
-    assert.equal(session.user, null);
-    assert.equal((await api.getQuota()).trial!.remainingUses, 1);
-    await assert.rejects(
-      api.createUpload({
-        filename: "test.wav",
-        contentType: "audio/wav",
-        sizeBytes: 100,
-        sha256: "a".repeat(64),
-      }),
-      /verification/,
-    );
+    assert.equal(await api.getSession(), null);
+    await Promise.all([api.getPolicy(), api.getCapabilities()]);
+    assert.equal(memory.size, 0);
     await api.verifyGuest({ token: randomUUID() });
+    assert.equal((await api.getSession())?.user, null);
+    assert.equal((await api.getQuota()).trial!.remainingUses, 1);
     const bytes = audio();
     const ticket = await api.createUpload({
       filename: "test.wav",
@@ -1287,6 +1453,25 @@ test("real HTTP client and server complete a guest audio job; failed guest tasks
     assert.equal((await api.getQuota()).trial!.remainingUses, 1);
     assert.equal((await api.getQuota()).trial!.verifiedUntil, null);
     await api.verifyGuest({ token: randomUUID() });
+    const failedQuote = await api.quoteJob(input);
+    const failedJob = await api.createJob(
+      { ...input, quoteId: failedQuote.id },
+      randomUUID(),
+    );
+    assert.equal((await api.getJob(failedJob.id)).released, undefined);
+    const claimed = f.store.claim(failedJob.id)!;
+    assert.ok(
+      f.store.settle(claimed.id, claimed.lease!, "failed", null, {
+        code: "PROCESSING_FAILED",
+        message: "Transcript timing error.",
+        retryable: false,
+      }),
+    );
+    assert.deepEqual((await api.getJob(failedJob.id)).released, {
+      kind: "trial",
+    });
+    assert.equal((await api.getQuota()).trial!.remainingUses, 1);
+    await api.verifyGuest({ token: randomUUID() });
     const quote2 = await api.quoteJob(input);
     const job2 = await api.createJob(
       { ...input, quoteId: quote2.id },
@@ -1295,7 +1480,9 @@ test("real HTTP client and server complete a guest audio job; failed guest tasks
     const processor = new Processor(f.store, f.backend.storage, {
       transcribe: async () => ({
         language: "en",
-        segments: [{ start: 0, end: 1, speaker: 7, text: "Hello." }],
+        segments: [7, 1, 2, 3].map((speaker, i) => ({
+          start: i / 2, end: (i + 1) / 2, speaker, text: "Hello.",
+        })),
       }),
       translate: async (segments) =>
         segments.map((segment) => ({ ...segment, text: "Hola." })),
@@ -1304,7 +1491,7 @@ test("real HTTP client and server complete a guest audio job; failed guest tasks
     await processor.runOnce();
     const result = await api.getJob(job2.id);
     assert.equal(result.status, "completed");
-    assert.equal(result.result!.speakerCount, 1);
+    assert.equal(result.result!.speakerCount, 4);
     assert.equal(result.result!.isDemo, false);
     const file = await fetch(result.result!.download.url);
     assert.equal(file.status, 200);
@@ -1333,4 +1520,103 @@ test("real HTTP client and server complete a guest audio job; failed guest tasks
     );
     await f.close();
   }
+});
+
+test("library speech validates the catalog and sends only the selected preset and text to its provider", async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const input = {
+    voice: "Kore" as const,
+    language: "en",
+    text: "Hello from the library.",
+  };
+  const calls: { url: string; body: any }[] = [];
+  const wav = audio();
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (url.startsWith(f.c.origin + "/v1/")) {
+      return f.backend.handle(
+        new Request(url, init),
+        url.slice((f.c.origin + "/v1/").length).split("/"),
+      );
+    }
+    calls.push({ url: String(url), body: JSON.parse(String(init.body)) });
+    if (calls.length === 3)
+      return Response.json({ status: "completed", steps: [] });
+    return String(url).endsWith("/v1/tts")
+      ? new Response(new Uint8Array(wav))
+      : Response.json({
+          status: "completed",
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "audio",
+                  mime_type: "audio/wav",
+                  data: wav.toString("base64"),
+                },
+              ],
+            },
+          ],
+        });
+  });
+  const guest = await call(f.backend, "POST", "sessions", undefined, {});
+  assert.equal(
+    (await call(f.backend, "POST", "speech", guest.body.token, input)).response
+      .status,
+    401,
+  );
+  assert.equal(
+    (await call(f.backend, "POST", "speech", "user", input)).response.status,
+    503,
+  );
+  f.c.googleKey = f.c.fishKey = "test";
+  const fish = (await import("../public/demo/fish-voices.json")).default[0];
+  for (const patch of [
+    { voice: "fish:unknown" },
+    { speed: 0.9 },
+    { voice: fish.id, language: fish.languages[0], speed: 9 },
+    { voice: fish.id, language: "xx" },
+    { text: " " },
+    { text: "z".repeat(401) },
+  ]) {
+    assert.equal(
+      (await call(f.backend, "POST", "speech", "user", { ...input, ...patch }))
+        .response.status,
+      400,
+    );
+  }
+  assert.equal(calls.length, 0);
+  const api = new HttpDubbingApi(f.c.origin, {
+    getToken: async () => ({ token: "user", expiresAt: "2099-01-01" }),
+    login: async () => {},
+    logout: async () => {},
+  });
+  for (const data of [
+    input,
+    {
+      ...input,
+      voice: fish.id as `fish:${string}`,
+      language: fish.languages[0],
+    },
+  ]) {
+    const res = await api.generateSpeech(data);
+    assert.equal(res.type, "audio/wav");
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()), wav);
+  }
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.generation_config.speech_config[0].voice, "Kore");
+  assert.equal(calls[0].body.input[0].content[0].text, input.text);
+  assert.equal(calls[1].body.prosody, undefined);
+  assert.equal(calls[1].body.reference_id, fish.id.slice(5));
+  assert.equal(calls[1].body.text, input.text);
+  await assert.rejects(api.generateSpeech(input), /Speech generation failed/);
+  assert.equal((await api.generateSpeech(input)).size, wav.length);
+  await api.generateSpeech({
+    ...input,
+    voice: fish.id as `fish:${string}`,
+    language: fish.languages[0],
+    speed: 0.9,
+  });
+  assert.deepEqual(calls[4].body.prosody, { speed: 0.9 });
 });

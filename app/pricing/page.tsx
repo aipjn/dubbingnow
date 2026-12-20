@@ -14,16 +14,25 @@ const pricingRows = [
   {
     name: "Free",
     amountMinor: 0,
+    suffix: "",
     allowance: "50 credits (5 minutes per target language) on signup",
+  },
+  {
+    name: "Starter Pack",
+    amountMinor: 990,
+    suffix: " one-time",
+    allowance: "100 credits (10 minutes per target language, never expire)",
   },
   {
     name: "Creator",
     amountMinor: 1900,
+    suffix: " per month",
     allowance: "200 credits (20 minutes per target language)",
   },
   {
     name: "Studio",
     amountMinor: 4900,
+    suffix: " per month",
     allowance: "600 credits (60 minutes per target language)",
   },
 ];
@@ -55,7 +64,7 @@ export default function PricingPage() {
             </tr>
           </thead>
           <tbody>
-            {pricingRows.map(({ name, amountMinor, allowance }) => (
+            {pricingRows.map(({ name, amountMinor, suffix, allowance }) => (
               <tr key={name}>
                 <th scope="row">
                   {name}
@@ -64,7 +73,7 @@ export default function PricingPage() {
                   )}
                 </th>
                 <td data-amount-minor={amountMinor}>
-                  {`$${amountMinor / 100}${amountMinor > 0 ? " per month" : ""}`}
+                  {`$${amountMinor % 100 === 0 ? amountMinor / 100 : (amountMinor / 100).toFixed(2)}${suffix}`}
                 </td>
                 <td>{allowance}</td>
               </tr>
@@ -98,12 +107,13 @@ export default function PricingPage() {
           [
             "Can I cancel anytime?",
             <>
-              Once subscriptions open, you can cancel at any time to stop the
-              next renewal. See the{" "}
+              Yes — you can cancel a monthly subscription at any time to stop
+              the next renewal, or choose the one-time Starter Pack with no
+              recurring billing. See the{" "}
               <Link className="underline" href="/refund-policy">
                 Refund Policy
               </Link>{" "}
-              for details about cancellation and refunds.
+              for cancellation and refund details.
             </>,
           ],
         ]}

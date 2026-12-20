@@ -1,0 +1,115 @@
+{
+  "pageid": 58795080,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Clara speaking French.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 1198408,
+      "width": 480,
+      "height": 360,
+      "duration": 35.483000000000004,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/79/WIKITONGUES-_Clara_speaking_French.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Clara_speaking_French.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=58795080",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2017-05-12 01:54:41",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Clara speaking French",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Media from YouTube|Files from external sources with reviewed licenses|Uploaded with video2commons|Wikitongues videos in French",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "Get a free French lesson with italki: <a rel=\"nofollow\" class=\"external free\" href=\"http://promos.italki.com/wikitongues_fra\">http://promos.italki.com/wikitongues_fra</a>\n<p>FRANÇAIS: Alors, bonjour je m'appele Clara, j'ai 19 ans et je suis originaire de Saragosse, en Espagne mais maintenant j'habite en Suisse, à Neuchâtel qui est une petite ville de la partie francophone de la Suisse. Je suis étudiante en économie en troisième année, et voilà je parle espagnol et français parce que de par mon père je suis espagnole et de par ma mère je suis suisse. A la maison on a toujours parlé les deux à la fois donc pour moi le fait de vivre entre deux cultures..euhh...c'est ma vie!\n</p><p>ESPAÑOL: Hola, me llamo Clara, tengo 19 años y soy originaria de Zaragoza, en España pero actualmente vivo en Suiza, en Neuchâtel, una pequeña ciudad de la zona de habla francesa de Suiza. Soy estudiante de tercero en economia, y bueno pues hablo español y francés porque soy española por mi padre y suiza por mi madre. En casa siempre hablabamos las dos lenguas  a la vez, entonces para mi, estar entre dos culturas es...mi vida!\n</p>\nENGLISH: Hi, my name is Clara and I'm nineteen years-old. I'm originally from Zaragoza, Spain but currently live in Neuchâtel, Switzerland, a small city in the country's Francophone region. I'm an economics student and, well, I speak Spanish and French because I'm Spanish on my father's side and French on my mother's side. At home we've always spoken both languages at a time, and so for me, living between two cultures...is my life!",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2013-02-18",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "<bdi lang=\"en\" dir=\"ltr\"><a href=\"//commons.wikimedia.org/wiki/Commons:YouTube_files\" title=\"Commons:YouTube files\">YouTube</a>: <a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/watch?v=VgzHAbJjteQ\"><bdi lang=\"\">WIKITONGUES: Clara speaking French</bdi></a> – View/save archived versions on <a rel=\"nofollow\" class=\"external text\" href=\"https://web.archive.org/web/*/https://www.youtube.com/watch?v=VgzHAbJjteQ\">archive.org</a></bdi>",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.youtube.com/user/WikiTongues\">Wikitongues</a>",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY 3.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution 3.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Attribution": {
+          "value": "Wikitongues",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by/3.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-3.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/79/WIKITONGUES-_Clara_speaking_French.webm/WIKITONGUES-_Clara_speaking_French.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 320,
+          "height": 240,
+          "bandwidth": 159016
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/79/WIKITONGUES-_Clara_speaking_French.webm/WIKITONGUES-_Clara_speaking_French.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 480,
+          "height": 360,
+          "bandwidth": 506536
+        }
+      ]
+    }
+  ]
+}

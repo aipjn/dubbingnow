@@ -36,6 +36,31 @@ paths:
                 $ref: "#/components/schemas/Session"
         default:
           $ref: "#/components/responses/Error"
+  /speech:
+    post:
+      operationId: generateSpeech
+      summary: Generate standard speech with a catalog voice
+      description: Signed-in users can make 10 requests per hour. Local live development also accepts a guest session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [voice, language, text]
+              properties:
+                voice: { type: string, description: Catalog voice ID }
+                language: { type: string, description: Language supported by the selected voice }
+                text: { type: string, minLength: 1, maxLength: 400 }
+      responses:
+        "200":
+          description: Generated WAV audio
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        default:
+          $ref: "#/components/responses/Error"
   /capabilities:
     get:
       operationId: getCapabilities
@@ -620,7 +645,7 @@ components:
     VoiceMode:
       type: string
       enum: [preset, clone]
-      description: Defaults to preset for legacy requests. Clone requires suitable reference speech for first creation. Google additionally requires owned consent recordings. Fish test mode persistently reuses one saved voice; never falls back to preset.
+      description: Defaults to preset for legacy requests. Clone uses a Gemini preset for each speaker without a suitable reference and reports fallbackSpeakers. Google cloning requires owned consent recordings. Fish test mode can reuse a single saved voice.
     SpeakerConsent:
       type: object
       additionalProperties: false
@@ -682,8 +707,24 @@ components:
         - maxFileBytes
         - acceptedContentTypes
       properties:
+        speech:
+          type: object
+          required: [gemini, fish, guest]
+          properties:
+            gemini: { type: boolean }
+            fish: { type: boolean }
+            guest: { type: boolean }
+        presetVoices:
+          type: array
+          description: Gemini studio voice IDs.
+          items:
+            type: string
+        fishPresetVoices:
+          type: boolean
+          description: Whether Fish Audio preset synthesis is configured.
         maxSpeakers:
           type: integer
+          default: 4
           minimum: 1
           maximum: 8
         voiceCloning:
@@ -848,6 +889,8 @@ components:
           $ref: "#/components/schemas/VoiceTier"
         voiceMode:
           $ref: "#/components/schemas/VoiceMode"
+        presetVoice:
+          $ref: "#/components/schemas/PresetVoice"
         consentUploads:
           type: array
           minItems: 1
@@ -935,11 +978,33 @@ components:
           description: Actual detected language; never auto
         targetLanguage:
           type: string
+        fallbackSpeakers:
+          description: One-based speaker numbers using a preset because no clean clone reference was available.
+          type: array
+          items:
+            type: integer
+            minimum: 1
         speakerCount:
           type: integer
           minimum: 1
         voiceMode:
           $ref: "#/components/schemas/VoiceMode"
+        presetVoice:
+          $ref: "#/components/schemas/PresetVoice"
+        presetVoiceName:
+          type: string
+        segments:
+          type: array
+          description: Optional speech segments on the aligned output timeline.
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end, originalText, translatedText]
+            properties:
+              start: { type: number, minimum: 0 }
+              end: { type: number, exclusiveMinimum: 0 }
+              originalText: { type: string }
+              translatedText: { type: string }
         isDemo:
           type: boolean
           const: false
@@ -1128,6 +1193,7 @@ components:
             - RESULT_EXPIRED
             - CHECKOUT_EXPIRED
             - PROCESSING_FAILED
+            - VOICE_REFERENCE_REQUIRED
             - SERVICE_UNAVAILABLE
             - HUMAN_VERIFICATION_REQUIRED
             - HUMAN_VERIFICATION_FAILED
@@ -1143,6 +1209,10 @@ components:
           type: boolean
         requestId:
           type: string
+        stage:
+          type: string
+          description: Job status when the failure was recorded. Present on failed jobs that record the stage.
+          enum: [queued, transcribing, translating, synthesizing, aligning, rendering]
         details:
           type: object
           additionalProperties: true
@@ -1287,6 +1357,8 @@ components:
           $ref: "#/components/schemas/VoiceTier"
         voiceMode:
           $ref: "#/components/schemas/VoiceMode"
+        presetVoice:
+          $ref: "#/components/schemas/PresetVoice"
         consentUploads:
           type: array
           minItems: 1
@@ -1296,6 +1368,10 @@ components:
             $ref: "#/components/schemas/SpeakerConsent"
         timeline:
           $ref: "#/components/schemas/VideoTimeline"
+    PresetVoice:
+      type: string
+      description: Gemini studio voice ID or a Fish Official voice ID with a fish prefix. Fish voices must support the target language. Used in preset mode only.
+      examples: [Kore, "fish:9a9cf47702da476aa4629e2506d4a857"]
     Quote:
       type: object
       additionalProperties: false

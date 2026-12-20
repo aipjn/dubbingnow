@@ -20,14 +20,22 @@ export interface MergedVideo {
 }
 export interface AudioDuration {
   durationSeconds: number;
+  audioDurationSeconds?: number;
+  requiresAacCopy?: boolean;
 }
 export type MediaWorkerRequest =
-  | { operation: "probe"; audio: Blob }
+  | {
+      operation: "probe";
+      recording: Blob;
+      video: boolean;
+      expectedContentType?: string;
+    }
   | {
       operation: "extract";
       video: File;
       preferM4a: boolean;
       maxDurationSeconds?: number;
+      audioOnly?: boolean;
     }
   | { operation: "merge"; video: File; audio: Blob; enforceAlignment: boolean };
 export type MediaWorkerResponse =

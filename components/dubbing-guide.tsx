@@ -75,10 +75,9 @@ export function DubbingGuide() {
             narrator using clear reference speech from the upload.
           </p>
           <p>
-            DubbingNow is for clear, single-speaker recordings. A solo lesson, a
-            product explanation, or a narrated screen recording is a suitable
-            starting point. Interviews with several speakers, group discussions,
-            and overlapping conversations are outside the supported workflow.
+            DubbingNow supports up to four speakers taking turns. For interviews,
+            avoid overlapping dialogue. A speaker without a clean reference
+            passage will use a preset voice in clone mode.
             The tool does not edit mouth movements or translate text embedded in
             the picture.
           </p>
@@ -149,7 +148,7 @@ export function DubbingGuide() {
             demonstration lets you judge translation and voice quality before
             processing the rest. The upload tool checks duration against your
             current allowance, which can be shorter than the maximum account
-            limit. If a file is too long, prepare a shorter single-speaker clip
+            limit. If a file is too long, prepare a shorter clip
             in your editor.
           </p>
         </section>

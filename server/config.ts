@@ -52,6 +52,10 @@ export interface ServerConfig {
   minFreeDiskBytes?: number;
   maxSpeakers?: number;
   globalDailyUploadBytes?: number;
+  subotizApiBaseUrl?: string;
+  subotizApiKey?: string;
+  subotizPreviousApiKey?: string;
+  subotizPriceIds?: Partial<Record<"starter_pack" | "creator" | "studio", string>>;
 }
 function positiveEnv(
   name: string,
@@ -184,7 +188,7 @@ export function loadConfig(): ServerConfig {
     trustProxy: process.env.TRUST_PROXY === "true",
     guestIpUses,
     maxFileBytes: positiveEnv("MAX_FILE_BYTES", 100_000_000, 500_000_000),
-    retentionMs: 86400_000,
+    retentionMs: 30 * 86400_000,
     maxSegments: 600,
     synthesisConcurrency,
     combinedTextPipeline: textPipeline === "combined",
@@ -215,10 +219,20 @@ export function loadConfig(): ServerConfig {
       "MIN_FREE_DISK_BYTES",
       persistence === "cloudflare" ? 250_000_000 : 500_000_000,
     ),
-    maxSpeakers: positiveEnv("MAX_SPEAKERS", 1, 8),
+    maxSpeakers: positiveEnv("MAX_SPEAKERS", 4, 8),
     globalDailyUploadBytes: positiveEnv(
       "GLOBAL_DAILY_UPLOAD_BYTES",
       5_000_000_000,
     ),
+    subotizApiBaseUrl: (
+      process.env.SUBOTIZ_API_BASE_URL || "https://api.subotiz.com"
+    ).replace(/\/$/, ""),
+    subotizApiKey: process.env.SUBOTIZ_API_KEY || "",
+    subotizPreviousApiKey: process.env.SUBOTIZ_PREVIOUS_API_KEY || "",
+    subotizPriceIds: {
+      starter_pack: process.env.SUBOTIZ_PRICE_STARTER_PACK || "",
+      creator: process.env.SUBOTIZ_PRICE_CREATOR || "",
+      studio: process.env.SUBOTIZ_PRICE_STUDIO || "",
+    },
   };
 }

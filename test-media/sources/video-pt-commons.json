@@ -1,0 +1,118 @@
+{
+  "pageid": 75746100,
+  "ns": 6,
+  "title": "File:WIKITONGUES- Sara speaking Portuguese.webm",
+  "imagerepository": "local",
+  "videoinfo": [
+    {
+      "size": 10637422,
+      "width": 1080,
+      "height": 606,
+      "duration": 84.684,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/75/WIKITONGUES-_Sara_speaking_Portuguese.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sara_speaking_Portuguese.webm",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=75746100",
+      "extmetadata": {
+        "DateTime": {
+          "value": "2019-01-10 23:03:06",
+          "source": "mediawiki-metadata",
+          "hidden": ""
+        },
+        "ObjectName": {
+          "value": "WIKITONGUES- Sara speaking Portuguese",
+          "source": "mediawiki-metadata"
+        },
+        "CommonsMetadataExtension": {
+          "value": 1.2,
+          "source": "extension",
+          "hidden": ""
+        },
+        "Categories": {
+          "value": "Wikitongues videos in Portuguese|Videos in European Portuguese",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "Assessments": {
+          "value": "",
+          "source": "commons-categories",
+          "hidden": ""
+        },
+        "ImageDescription": {
+          "value": "This video was recorded by Wikitongues volunteer Guillem Belmar in the Netherlands.",
+          "source": "commons-desc-page"
+        },
+        "DateTimeOriginal": {
+          "value": "2018-04-09",
+          "source": "commons-desc-page"
+        },
+        "Credit": {
+          "value": "This video was recorded by a Wikitongues volunteer. It is currently archived on our internal servers.",
+          "source": "commons-desc-page"
+        },
+        "Artist": {
+          "value": "Wikitongues, Guillem Belmar",
+          "source": "commons-desc-page"
+        },
+        "LicenseShortName": {
+          "value": "CC BY-SA 4.0",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "UsageTerms": {
+          "value": "Creative Commons Attribution-Share Alike 4.0",
+          "source": "commons-desc-page"
+        },
+        "AttributionRequired": {
+          "value": "true",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "LicenseUrl": {
+          "value": "https://creativecommons.org/licenses/by-sa/4.0",
+          "source": "commons-desc-page"
+        },
+        "Copyrighted": {
+          "value": "True",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "Restrictions": {
+          "value": "",
+          "source": "commons-desc-page",
+          "hidden": ""
+        },
+        "License": {
+          "value": "cc-by-sa-4.0",
+          "source": "commons-templates",
+          "hidden": ""
+        }
+      },
+      "derivatives": [
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/75/WIKITONGUES-_Sara_speaking_Portuguese.webm/WIKITONGUES-_Sara_speaking_Portuguese.webm.240p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "240p.vp9.webm",
+          "width": 426,
+          "height": 240,
+          "bandwidth": 154008
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/75/WIKITONGUES-_Sara_speaking_Portuguese.webm/WIKITONGUES-_Sara_speaking_Portuguese.webm.360p.mpeg4.mov",
+          "type": "video/quicktime; codecs=\"mp4v\"",
+          "transcodekey": "360p.mpeg4.mov",
+          "width": 640,
+          "height": 360,
+          "bandwidth": 959664
+        },
+        {
+          "src": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/75/WIKITONGUES-_Sara_speaking_Portuguese.webm/WIKITONGUES-_Sara_speaking_Portuguese.webm.480p.vp9.webm",
+          "type": "video/webm; codecs=\"vp9, opus\"",
+          "transcodekey": "480p.vp9.webm",
+          "width": 854,
+          "height": 480,
+          "bandwidth": 315096
+        }
+      ]
+    }
+  ]
+}

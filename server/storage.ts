@@ -12,6 +12,8 @@ import {
   unlink,
   stat,
   rm,
+  readFile,
+  writeFile,
 } from "node:fs/promises";
 import path from "node:path";
 import type { ServerConfig } from "./config";
@@ -20,7 +22,16 @@ import { probe } from "./media";
 import type { DataStore } from "./persistence";
 import { R2Storage } from "./cloudflare/r2";
 import type { UploadRow } from "./store";
-import type { UploadRequest } from "../lib/api/types";
+import type {
+  DubbingSegment,
+  JobResult,
+  UploadRequest,
+} from "../lib/api/types";
+
+export interface StoredJobResult extends JobResult {
+  _storageKey?: string;
+  _timelineLease?: string;
+}
 interface Ticket {
   scope: "upload" | "result";
   id: string;
@@ -372,6 +383,46 @@ export class PrivateStorage {
   async removeResult(key: string) {
     if (this.r2) await this.r2.remove(key);
     else await rm(key, { force: true });
+  }
+  private timelineKey(id: string, lease: string) {
+    return this.r2
+      ? `results/${id}/${lease}.timeline.json`
+      : this.file(id, "result").replace(/\.wav$/, `.${lease}.timeline.json`);
+  }
+  async publishTimeline(
+    id: string,
+    lease: string,
+    dir: string,
+    segments: DubbingSegment[],
+  ) {
+    const key = this.timelineKey(id, lease);
+    const contents = JSON.stringify(segments);
+    if (this.r2) {
+      const temporary = path.join(dir, "timeline.json");
+      await writeFile(temporary, contents, { mode: 0o600 });
+      await this.r2.publish(
+        key,
+        temporary,
+        Buffer.byteLength(contents),
+        "application/json",
+      );
+    } else {
+      await mkdir(path.dirname(key), { recursive: true, mode: 0o700 });
+      await writeFile(key, contents, { mode: 0o600 });
+    }
+  }
+  async readTimeline(
+    id: string,
+    lease: string,
+  ): Promise<DubbingSegment[] | undefined> {
+    const key = this.timelineKey(id, lease);
+    const contents = this.r2
+      ? await this.r2.readText(key)
+      : await readFile(key, "utf8");
+    return contents ? JSON.parse(contents) : undefined;
+  }
+  async removeTimeline(id: string, lease: string) {
+    await this.removeResult(this.timelineKey(id, lease));
   }
   async resultKey(id: string) {
     const row = await this.store.get<{ result: string | null }>(

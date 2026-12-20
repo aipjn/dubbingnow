@@ -1,5 +1,6 @@
 /** Shared wire contracts. Keep docs/openapi.yaml in sync. */
 import type { VideoTimeline } from "../local-media-types";
+import type { PresetVoice } from "../preset-voices";
 export type LanguageCode = string;
 export type VoiceTier = "standard" | "high_fidelity";
 export type VoiceMode = "preset" | "clone";
@@ -34,6 +35,7 @@ export type ApiErrorCode =
   | "RESULT_EXPIRED"
   | "CHECKOUT_EXPIRED"
   | "PROCESSING_FAILED"
+  | "VOICE_REFERENCE_REQUIRED"
   | "SERVICE_UNAVAILABLE"
   | "HUMAN_VERIFICATION_REQUIRED"
   | "HUMAN_VERIFICATION_FAILED"
@@ -158,6 +160,7 @@ export interface QuoteRequest {
   targetLanguage: LanguageCode;
   voiceTier: VoiceTier;
   voiceMode?: VoiceMode;
+  presetVoice?: PresetVoice;
   consentUploads?: SpeakerConsent[];
   timeline?: VideoTimeline;
 }
@@ -170,6 +173,13 @@ export interface Asset {
   contentType: string;
   expiresAt: string | null;
 }
+export interface DubbingSegment {
+  start: number;
+  end: number;
+  originalText: string;
+  translatedText: string;
+}
+
 export interface JobResult {
   mediaType: "audio";
   preview: Asset;
@@ -178,8 +188,12 @@ export interface JobResult {
   sourceLanguage: LanguageCode;
   targetLanguage: LanguageCode;
   speakerCount: number;
+  fallbackSpeakers?: number[];
   isDemo: boolean;
   voiceMode?: VoiceMode;
+  presetVoice?: PresetVoice;
+  presetVoiceName?: string;
+  segments?: DubbingSegment[];
 }
 export interface Job {
   id: string;
@@ -189,8 +203,9 @@ export interface Job {
   updatedAt: string;
   pollAfterMs: number;
   cacheHit: boolean;
+  released?: { kind: "trial" } | { kind: "credits"; credits: number };
   result: JobResult | null;
-  error: ErrorBody["error"] | null;
+  error: (ErrorBody["error"] & { stage?: JobStatus }) | null;
 }
 export interface JobHistory {
   items: {
@@ -211,6 +226,9 @@ export interface ApiLanguage {
   supportsTarget: boolean;
 }
 export interface Capabilities {
+  speech?: { gemini: boolean; fish: boolean; guest: boolean };
+  presetVoices?: PresetVoice[];
+  fishPresetVoices?: boolean;
   maxSpeakers?: number;
   voiceCloning?: {
     enabled?: boolean;
@@ -222,8 +240,9 @@ export interface Capabilities {
   maxFileBytes: number;
   acceptedContentTypes: string[];
 }
+export type PaidPlanId = "starter_pack" | "creator" | "studio";
 export interface CheckoutRequest {
-  planId: "creator" | "studio";
+  planId: PaidPlanId;
 }
 export interface Checkout {
   id: string;
@@ -236,16 +255,17 @@ export interface CheckoutStatus {
   creditsGranted: number;
 }
 export interface BillingPlan {
-  id: "free" | "creator" | "studio";
+  id: "free" | PaidPlanId;
   name: string;
   amountMinor: number | null;
   currency: "USD";
   includedCredits: number;
+  interval?: "one_time" | "month";
   available: boolean;
 }
 export interface DubbingApi {
   readonly mode: "demo" | "live";
-  getSession(signal?: AbortSignal): Promise<Session>;
+  getSession(signal?: AbortSignal): Promise<Session | null>;
   getPolicy(signal?: AbortSignal): Promise<BillingPolicy>;
   verifyGuest(input: HumanVerification, signal?: AbortSignal): Promise<Quota>;
   login(
@@ -268,6 +288,10 @@ export interface DubbingApi {
     key: string,
   ): Promise<ManagedUser>;
   updatePolicy(input: BillingPolicy): Promise<BillingPolicy>;
+  generateSpeech(
+    input: import("../speech").SpeechRequest,
+    signal?: AbortSignal,
+  ): Promise<Blob>;
   getCapabilities(signal?: AbortSignal): Promise<Capabilities>;
   getQuota(signal?: AbortSignal): Promise<Quota>;
   createUpload(

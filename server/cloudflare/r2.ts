@@ -70,6 +70,44 @@ export class R2Storage {
       headers: { "Content-Type": input.contentType, "If-None-Match": "*" },
     };
   }
+  async seedUploadUrls(
+    id: string,
+    contentType: string,
+    sizeBytes: number,
+  ): Promise<{
+    uploadUrl: string;
+    headers: Record<string, string>;
+    mediaUrl: string;
+  }> {
+    const key = `uploads/seed-${id}`;
+    const uploadUrl = await getSignedUrl(
+      this.client,
+      new PutObjectCommand({
+        ...this.object(key),
+        ContentType: contentType,
+        ContentLength: sizeBytes,
+        IfNoneMatch: "*",
+      }),
+      {
+        expiresIn: 600,
+        signableHeaders: new Set([
+          "content-type",
+          "content-length",
+          "if-none-match",
+        ]),
+      },
+    );
+    const mediaUrl = await getSignedUrl(
+      this.client,
+      new GetObjectCommand(this.object(key)),
+      { expiresIn: 1800 },
+    );
+    return {
+      uploadUrl,
+      headers: { "Content-Type": contentType, "If-None-Match": "*" },
+      mediaUrl,
+    };
+  }
   async head(key: string) {
     try {
       return await this.client.send(new HeadObjectCommand(this.object(key)));
@@ -141,6 +179,12 @@ export class R2Storage {
         IfNoneMatch: "*",
       }),
     );
+  }
+  async readText(key: string) {
+    const object = await this.client.send(
+      new GetObjectCommand(this.object(key)),
+    );
+    return object.Body?.transformToString();
   }
   async resultUrl(key: string, head = false, downloadFilename?: string) {
     return getSignedUrl(

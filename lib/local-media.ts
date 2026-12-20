@@ -52,12 +52,24 @@ function runMediaWorker<T extends ExtractedAudio | MergedVideo | AudioDuration>(
 }
 export function probeAudioDuration(
   audio: Blob,
-  options: { signal?: AbortSignal } = {},
+  options: { signal?: AbortSignal; expectedContentType?: string } = {},
 ) {
   return runMediaWorker<AudioDuration>(
-    { operation: "probe", audio },
+    {
+      operation: "probe",
+      recording: audio,
+      video: false,
+      expectedContentType: options.expectedContentType,
+    },
     () => {},
     options.signal,
+  );
+}
+export function probeVideoDuration(video: Blob, signal?: AbortSignal) {
+  return runMediaWorker<AudioDuration>(
+    { operation: "probe", recording: video, video: true },
+    () => {},
+    signal,
   );
 }
 export function extractVideoAudio(
@@ -98,5 +110,19 @@ export function mergeVideoAudio(
     },
     options.onProgress || (() => {}),
     options.signal,
+  );
+}
+
+export function prepareAudioForSeparation(audio: File, signal: AbortSignal) {
+  return runMediaWorker<ExtractedAudio>(
+    {
+      operation: "extract",
+      video: audio,
+      preferM4a: false,
+      maxDurationSeconds: 360,
+      audioOnly: true,
+    },
+    () => {},
+    signal,
   );
 }

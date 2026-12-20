@@ -74,6 +74,17 @@ test("HTTP client reuses session, sends authenticated API requests and preserves
   };
   try {
     const api = new HttpDubbingApi("https://api.example.test/");
+    assert.deepEqual(await Promise.all([api.getSession(), api.getSession()]), [
+      null,
+      null,
+    ]);
+    await Promise.all([api.getPolicy(), api.getCapabilities()]);
+    await assert.rejects(api.getQuota(), /verify your free trial/);
+    assert.equal(requests.filter((r) => r.url.endsWith("/sessions")).length, 0);
+    await Promise.all([
+      api.verifyGuest({ token: "first" }),
+      api.verifyGuest({ token: "second" }),
+    ]);
     await Promise.all([api.getQuota(), api.getQuota()]);
     assert.equal(requests.filter((r) => r.url.endsWith("/sessions")).length, 1);
     assert.equal(

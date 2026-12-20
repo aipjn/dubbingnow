@@ -8,17 +8,28 @@
 
 ## 本地运行
 
+### 本地密钥
+
+在项目根目录的 `.env.local` 集中维护开发密钥。运行 `npm run keys:check` 查看各服务配置来源，不会打印密钥值。服务用途、生产配置和历史快照说明见[交接手册第 8 节](docs/PROJECT_HANDOVER.md#8-密钥在哪里哪些能复用)。
+
+### 启动工作台
+
 需要 Node.js 22.16+ 和 PATH 中的 FFmpeg / ffprobe。不需要 Python、PyTorch、GPU 或模型下载。
 
 ```bash
 npm install
-cp .env.example .env.local
-# 本地开发：在 .env.local 设置 PERSISTENCE_DRIVER=local、BACKEND_LOCAL=true
-# 并设置 BACKEND_PUBLIC_URL=http://127.0.0.1:3000
-npm run dev
+test -f .env.local || cp .env.example .env.local
+npm run dev:flow
 ```
 
-另开终端运行 `npm run worker`，打开 http://127.0.0.1:3000。`.env.example` 默认 `NEXT_PUBLIC_API_BASE_URL=/`，使用本站真实后台。示例文件中的 Google key、Auth0 和 Turnstile 配置默认留空：页面可以访问，真实登录/真人验证/配音按缺失项报错，配音 key 缺失时不会创建任务或扣积分。
+在 http://127.0.0.1:3000 打开工作台。两种启动命令共用 3000 端口，切换前用 Ctrl+C 停止服务。
+
+| 命令 | 工作台行为 | 费用与验证范围 |
+| --- | --- | --- |
+| `npm run dev:flow` | 可选择自己的文件做本地预检，使用固定样例模拟处理进度、预览与下载。在 Clone original voice 下勾选 Simulate voice reference failure 可复现参考音不足。 | 不启动配音 Worker，不调用业务 API。音色库只播放本地试听文件。结果使用保存的样例，不能验证所选音色的实际合成效果。 |
+| `npm run dev:live` | 启动 Next.js 和本机 Worker。工作台使用真实接口，忽略 `?fixture=1`。 | 提交会调用配置的供应商，可能消费积分和供应商额度。就绪检查只验证配置、存储和 Worker，不能证明供应商已成功返回结果。 |
+
+真实模式读取 `.env.local` 中的供应商、身份与验证配置。配音采用本机 SQLite 和 Worker，macOS 默认数据目录为 `~/Library/Application Support/DubbingNow/dev`，也可通过 `DUBBING_DEV_DIR` 指定。翻译、分轨和去音乐需要 `KIE_API_KEY`。常规 `npm run dev` 使用环境文件中的后端配置，需按部署方式单独启动任务消费者。
 
 配置和部署说明：[docs/BACKEND.md](docs/BACKEND.md)。填写 `GEMINI_API_KEY` 后重启 API 与 worker；公共 Auth0 / Turnstile 变量改变后还需重新构建前端。
 
@@ -55,7 +66,7 @@ NEXT_PUBLIC_SITE_URL=https://dubbingnow.com
 - 语言总览、12 个目标语言落地页、定价、教程、博客与基础信息页。
 - 首屏上传、拖拽/选文件/试用样例、格式和大小检查、语言选择、实时额度。
 - 独立 media worker 本地提取视频音轨（AAC 直接复制或保留源采样率/声道的 WAV），只直传音频，本地合并 MP4。视频包直接复制，保留旋转方向，不重新编码画面。
-- 后台调用 Google 完成清晰人声的识别、翻译与预设配音；克隆使用 Fish 当前任务参考音，按原时间线输出 24 kHz 单声道 WAV。当前限单人，不做音频分离或背景保留，新配音替换原音轨。
+- 后台调用 Google 完成清晰人声的识别、翻译与预设配音；克隆使用 Fish 当前任务参考音，按原时间线输出 24 kHz 单声道 WAV。默认支持最多 4 人轮流发言，参考音不足时按说话人切换到预设音色，生产配音不做音频分离或背景保留，新配音替换原音轨。
 - worker 分块 SHA-256、签名直传、上传进度、任务创建/阶段轮询/取消。
 - 当前页音视频预览和下载；网络中断后恢复，真实任务刷新后恢复，幂等创建避免重复扣额。
 - 积分规则和管理接口已实现。支付客户端契约保留，价格和支付供应商未确定，后台充值接口明确不可用，不会收款或模拟到账。
@@ -69,6 +80,48 @@ NEXT_PUBLIC_SITE_URL=https://dubbingnow.com
 
 ## 验证
 
+### 隔离验收与覆盖矩阵
+
+安装项目依赖、Chromium（`npx playwright install chromium`）、FFmpeg 和 FFprobe。运行 `npm run qa:all` 做日常回归。测试在 `.runtime/qa/` 创建源代码副本，使用 127.0.0.1 的 3217 端口，不复制环境文件或业务数据库。3000 端口可以继续开发。浏览器验收命令应串行运行，避免争用 3217。
+
+| 入口 | 范围 | 供应商调用 |
+| --- | --- | --- |
+| `npm run qa:all` | TypeScript、单元及集成测试、全部 Chromium 用例和截图 | 无 |
+| `npm run qa:errors` | 失败留屏、上传预检、取消、限流、断网及重试等浏览器场景 | 无 |
+| `npm run qa:visual` | SEO、页面尺寸、关键状态、截图及工具切换 | 无 |
+| `npm run qa:live -- --profile=full` | 生成预算清单并列出缺失配置，默认档位为 smoke | 默认无 |
+| `npm run qa:release` | 免费回归、隔离生产构建和供应商验收，默认档位为 full | 需显式启用，未执行时返回非零状态 |
+
+| 模块 | 免费检查 | 真实验收与边界 |
+| --- | --- | --- |
+| Dubbing | 文件探测、语言、分轨、音色、参考片段、克隆失败留屏、重复提交、音视频合成下载、刷新、取消和退款 | lite、preset、clone、hd 覆盖英译西音频。通过本地 API 处理函数、SQLite、Worker 和真实供应商，下载签名结果 |
+| Translate Video / Video Translation | 两个入口、语言、提交、重试、视频合并与下载 | translation 共享一次 Kie 视频翻译，检查音频结果 |
+| Split Stems / Remove Music | 本地提音、空轨、限流、任务恢复、混音与封装 | separation 共享一次 Kie 分轨，下载各轨；去音乐在浏览器处理 |
+| Voice Library / Create speech | 搜索、性别、中文、收藏、跨页选音、文本校验、错误保留和下载 | googleSpeech 和 fishSpeech 分别请求 WAV，离线样本不验证合成质量 |
+| AI Voiceover | 公开指南与 API 适配器 | voiceover 仅验收 Kie 视频生成音频接口 |
+| 账户、管理与积分 | 模拟登录、权限、试用、额度、预扣、结算、退款和记录 | Auth0、Turnstile、云端存储与队列需独立联调。真实支付未接入 |
+| 成本与定价 | 供应商用量、取整、费率、毛利、无效输入和方案恢复 | 用实际账单核对费率及用量 |
+| 页面与 SEO | 静态路由和 sitemap 清单、关键词基线、站内链接路径、结构化数据解析、robots、重定向、404、布局和控制台错误 | 需独立核验生产域名、跨浏览器表现及搜索收录 |
+
+`tests/browser/acceptance.spec.ts` 从 `keywords-lock.md` 读取锁定字段，新静态路由须进入页面清单。核心页检查 375、390、768、1366、1440、1920 像素宽度，其他页面检查 390 和 1440。布局断言覆盖页面横向溢出、控件裁切和工作台对齐。截图需人工复核遮挡、可读性及视觉质量。
+
+### 供应商验收和预算
+
+`smoke` 包含两种文本转语音和 Gemini 标准配音。`dubbing` 增加 Fish 预设和原声克隆。`standard` 再增加 Kie 翻译与分轨。`full` 还覆盖 Gemini 高保真和 Kie 视频生成音频。使用项目演示素材。克隆默认使用本机的 `.runtime/dubbing-video-samples-2026-12-06/02-smoothie-blender-ad-en.mp4` 英文合成旁白样片。可用 `QA_CLONE_MEDIA` 指定获授权的英文视频或音频，兼容 `QA_CLONE_WAV`。验收脚本在本地提取首条音轨的前 30 秒，预检时长和静音，仅将音频送入配音链路。Worker 依据转录结果选择 10–30 秒干净、自然、无重叠的参考片段。所有档位需要 `GEMINI_API_KEY`、`FISH_API_KEY`，含 Kie 的档位另需 `KIE_API_KEY`。
+
+先检查计划，再按批准的美元预算运行。以下第二条命令会将素材发送给供应商并产生费用。
+
+```bash
+npm run qa:live -- --profile=full
+npm run qa:release -- --profile=full --execute --budget=2
+```
+
+只有同时传入 `--execute`、有效的 `--budget` 且配置齐全、预留额未超预算才会发起请求。预留采用成本模块的默认参数、Google 常规费率、分离 6 轨，每项按估算的 3 倍向上取整到美分，最低 0.05 美元。该检查无法强制供应商账单封顶。首项失败后停止，检查已提交任务再决定是否重跑。真实验收验证音频可解码、存在信号和适用的时长约束。翻译准确度、音色相似度、多人素材和听感仍需单独评估。
+
+每次运行输出至 `.runtime/qa/<UTC时间>-<模式>/`。查看 `report.md`、`summary.json`、各阶段日志和 `html/index.html`。浏览器失败保留截图和 trace。供应商计划与执行状态见 `live.json`，只有 `passed` 代表对应任务完成。目录可能含音频、截图及请求记录，按私有测试材料管理。
+
+### 独立测试命令
+
 ```bash
 npm run typecheck
 npm test
@@ -76,7 +129,7 @@ npm run build
 npm run test:e2e
 ```
 
-首次浏览器测试前运行 `npx playwright install chromium`。E2E 自动启动本地开发服务，验证演示流程、限制、取消、页面和移动首屏；这套演示测试需显式设置 `NEXT_PUBLIC_API_BASE_URL=`，并先停止真实模式服务。`npm test` 包含真实 SQLite、JWT 签名验证、上传探测、原子扣费/退款、Google 请求适配器和 FFmpeg 对齐测试，Google 响应使用测试替身，不调用付费 API。
+直接运行 `npm run test:e2e` 或 `npm run test:flow` 前需释放 3000 端口。用 `npm run test:flow` 检查固定样例、失败留屏和上传预检。测试拦截业务请求，并用本地响应验证重试。首次浏览器测试前运行 `npx playwright install chromium`。E2E 自动启动本地开发服务，验证演示流程、限制、取消、页面和移动首屏；开发模式测试服务器使用浏览器模拟账户并清空 Seed Audio 密钥，默认不复用正在运行的开发服务器。`npm test` 包含真实 SQLite、JWT 签名验证、上传探测、原子扣费/退款、Google 请求适配器和 FFmpeg 对齐测试，Google 响应使用测试替身，不调用付费 API。
 
 保持 Google/Auth0/Turnstile 配置留空，在同源真实模式 `npm start` 后运行 `npm run test:backend-live`，可直接验证 Next API、SQLite 与浏览器的实际连接和缺失配置提示；业务 HTTP 不做模拟。
 

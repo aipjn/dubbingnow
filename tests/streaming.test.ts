@@ -127,7 +127,7 @@ test("invalid streamed timings do not reach the TTS callback", async () => {
         callbacks++;
       },
     ),
-    /could not be aligned/,
+    /0.00–9.00s.*timestamps extend beyond the audio/,
   );
   assert.equal(callbacks, 0);
 });
@@ -248,4 +248,48 @@ test("streaming pipeline overlaps analysis and synthesis, bounds concurrency and
       await rm(dir, { recursive: true, force: true });
     }
   }
+});
+
+test("streamed timing repairs keep both tracks identical and reject large or cross-speaker overlaps", async () => {
+  const run = (start: number, speaker = 0, maxSpeakers = 2) => {
+    const provider = new GoogleProvider(
+      {
+        googleKey: "test-only",
+        textModel: "test",
+        maxSpeakers,
+      } as ServerConfig,
+      async () =>
+        streamEvents(
+          JSON.stringify({
+            language: "en",
+            segments: [segment, { ...segment, start, end: 4.3, speaker }],
+          }),
+        ),
+    );
+    return provider.transcribeTranslated(
+      Buffer.alloc(1),
+      4,
+      "en",
+      "es",
+      "",
+      new AbortController().signal,
+      async (original, translated) => {
+        assert.equal(original.start, translated.start);
+        assert.equal(original.end, translated.end);
+      },
+      120,
+    );
+  };
+  const valid = await run(1.86);
+  for (const track of [valid.segments, valid.translatedSegments])
+    assert.deepEqual(
+      track.map((s) => [s.start, s.end]),
+      [
+        [0, 2],
+        [2, 4],
+      ],
+    );
+  await assert.rejects(run(1.6), /121.60–124.30s.*overlap/);
+  await assert.rejects(run(1.86, 1), /overlap/);
+  await assert.rejects(run(1.86, 1, 1), /Detected 2 speakers.*one speaker/);
 });

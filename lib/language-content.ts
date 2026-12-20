@@ -14,16 +14,16 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
   spanish: {
     title: "Spanish Dubbing — Dub Video to Spanish Online | DubbingNow",
     description:
-      "Spanish dubbing for clear, single-speaker recordings. Translate video to Spanish, choose a cloned or preset voice, and review the translated audio online.",
+      "Spanish dubbing for videos and audio with up to four speakers. Translate video to Spanish, choose a cloned or preset voice, and review the translated audio online.",
     intro:
-      "Translate video to Spanish for clear, single-speaker recordings: a product walkthrough, a narrated lesson, or a creator explaining an idea. Choose Spanish as the target, then listen to the new voice track before sharing it with your audience.",
+      "Translate video to Spanish for clear recordings with up to four speakers: a product walkthrough, a narrated lesson, an interview, or a creator explaining an idea. Choose Spanish as the target, then listen to the new voice track before sharing it with your audience.",
     workflowTitle: "How to create a Spanish dub",
     workflowDescription:
-      "Start with one narrator and review both the Spanish wording and the audio timing.",
+      "Start with clear speech and review both the Spanish wording and the audio timing.",
     steps: [
       [
-        "Choose a narrated clip",
-        "Use one clear speaker. A product demonstration or short lesson is a better starting point than an interview or a scene with overlapping dialogue.",
+        "Choose a clear clip",
+        "Use up to four speakers taking turns with clear speech. Avoid overlapping dialogue so each voice is easy to identify and translate.",
       ],
       [
         "Select Spanish",
@@ -38,26 +38,59 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       {
         title: "Spanish dubbing for tutorials and product walkthroughs",
         paragraphs: [
-          "A useful first project is a short screen recording in which one person explains a task. Keep the cursor movement and each spoken instruction easy to follow. When you review the Spanish dub, check that the listener hears the relevant instruction while the corresponding screen is still visible.",
-          "For a lesson or creator introduction, listen to the opening and closing sentences as carefully as the main explanation. A clear translation should preserve what you are asking the viewer to do; a convincing voice alone does not establish that the instruction is correct.",
+          "A Spanish version of an English lesson or product demo can serve customers in Spain or Spanish-speaking Latin America. Start with the audience you already support: learners following a course, customers setting up an account, or viewers asking for instructions in Spanish. Define the intended market before translating a whole library, because a training video for customers in Mexico may need a different vocabulary review from one prepared for Spain.",
+          "A useful first project is a short screen recording in which one person explains a task from start to finish. Keep the cursor movement and each spoken instruction easy to follow. Remove background conversations and leave pauses while a page loads or a menu opens. When you review the Spanish dub, check that the listener hears the relevant instruction while the corresponding screen is still visible, without needing the English narration to fill in missing context.",
+          "For a lesson or creator introduction, listen to the opening and closing sentences as carefully as the main explanation. Check what the viewer is being asked to do, any conditions attached to the instruction, and the order of the steps. For a classroom discussion or interview, keep up to four voices in the clip and choose a section where speakers take turns.",
         ],
       },
       {
         title: "Spain, Latin America, and the voice your audience expects",
         paragraphs: [
-          "Decide who the recording is for before publishing. Ask a Spanish-speaking reviewer to check regional vocabulary, product names, and whether tú or usted fits your relationship with the listener. Those are editorial checks on the generated result, not settings that this tool currently exposes.",
-          "The target selector offers Spanish without a country or accent selector. Voice cloning can use characteristics of the supplied speaker, but it does not guarantee a particular regional accent or a native-sounding performance. Try a short passage and judge the actual audio with your intended audience.",
+          "Decide who the recording is for before publishing. Ask a Spanish-speaking reviewer from that market to check regional vocabulary, product names, and whether tú or usted fits your relationship with the listener. For a customer guide, ask whether a reference to a computer, a mobile phone, or a subscription uses familiar wording. Keep preferred expressions in a review checklist so that related lessons use consistent terms. These are editorial checks on the generated result, not settings that this tool exposes.",
+          "The target selector offers Spanish without a country or accent selector. The flag beside the language name does not select a voice from Spain. Voice cloning can use characteristics of the supplied speaker, but it does not guarantee a particular regional accent or a native-sounding performance. Compare a short preset or cloned result with your intended audience before processing the rest of a course. For cloning, include clear reference speech from the narrator and use a voice you have permission to clone.",
+          "If your audience spans several countries, give the reviewer a concrete brief: understandable instructions, consistent forms of address, and recognizable product terminology. Avoid assuming that a label such as neutral Spanish settles every vocabulary choice. If you need separate versions for Spain and Latin America, assess each finished recording against its own brief. The workflow does not automatically produce regional variants from one target-language selection.",
+        ],
+      },
+      {
+        title: "A step-by-step example: an English product demo in Spanish",
+        paragraphs: [
+          "For example, imagine a software team adapting an eight-minute English onboarding video for customers in Mexico. One narrator explains account setup and the first PDF export. The team wants viewers to complete both tasks from the Spanish instructions while the interface still displays English labels.",
+          "Step 1 — Prepare the source. Split the demonstration at the boundary between account setup and exporting, keeping each explanation complete. Save supported MP4 or MOV clips, check the duration and file-size allowance shown in the tool, and leave pauses while menus open. Note the product name, Export button, PDF option, and any account or plan names that must remain recognizable.",
+          "Step 2 — Select the languages and voice. Upload one clip, choose English as the source and Spanish as the target, then select a preset voice or cloning. Include clean reference speech from the original narrator if using cloning. Check the quote before starting. Transcription, translation, speech generation, and alignment run as one job; each additional clip needs its own submission, and processing time depends on the queue, duration, and voice mode.",
+          "Step 3 — Review the task in Spanish. Ask a Spanish-speaking colleague familiar with the intended audience to follow the account setup and export instructions at normal playback speed. Can they find Export when it is mentioned, select PDF, and understand what to check before sharing? Listen for names, quantities, and any warning or condition. A smooth voice still needs a meaning check against the original explanation.",
+          "Step 4 — Download and assemble. Keep the original video available so the browser can combine its picture with the translated track. Download each approved clip before the result link expires, label it with its lesson and language, and join the clips in your editor if needed. Play the final export once more: check the join, the opening instruction, and the last sentence, as well as the individual clips.",
         ],
       },
       {
         title: "Will Spanish speech stay in sync with the video?",
         paragraphs: [
-          "A translated sentence can need a different amount of speaking time from the original. DubbingNow aligns generated speech to the source timeline, so pauses between instructions are useful. Check fast demonstrations, slide changes, and the ends of sentences for rushed delivery or awkward gaps.",
-          "This is audio alignment, not lip sync. Mouth movements, captions, and words embedded in the picture are not translated. If a Spanish instruction refers to an English button label on screen, check that a viewer can still identify the right control.",
+          "A translated sentence can need a different amount of speaking time from the original. DubbingNow aligns generated speech to the source timeline, so pauses between instructions are useful. Check fast demonstrations, slide changes, and the ends of sentences for rushed delivery or awkward gaps. If an instruction runs past the relevant action, give that action more room in the source recording and test another short clip before adapting the whole series.",
+          "This is audio alignment, not lip sync. Mouth movements, captions, and words embedded in the picture are not translated. If a Spanish instruction refers to an English button label on screen, check that a viewer can still identify the right control. Existing English subtitles may conflict with the new narration; prepare and review any Spanish captions separately rather than treating the audio download as a subtitle file.",
+          "The generated track replaces the original soundtrack, including music and sound effects. If a lesson depends on a notification sound or another audible cue, make sure the instruction still explains what happened. Add separately licensed background audio in your editor after approving the speech. Listen to the final mix so that music does not cover names, numbers, or the end of an important sentence.",
+        ],
+      },
+      {
+        title: "Review a Spanish course before publishing the full series",
+        paragraphs: [
+          "Approve one representative lesson before committing to the rest of a course or help center. Pick a sample that contains the names, interface labels, and sentence lengths you expect throughout the series. Record the intended audience, forms of address, and recurring terminology in a checklist. Apply it to each generated result; approval of one clip does not establish that every later translation uses the same wording or pronunciation.",
+          "For each recording, compare the translated meaning with the source, follow the visible task, and listen for timing problems at the beginning and end of instructions. Check dates, prices, units, and product plans in context. If the source is ambiguous, clarify the original explanation and make a short new recording. The tool has no glossary upload, pronunciation dictionary, or transcript editor to enforce a list of preferred terms.",
+          "Keep the original video and your approved downloads together, with clear lesson and language labels. Audio-only uploads produce audio, while supported video input can retain the original picture through the browser workflow. Download results before their links expire and check the final file on the platform where learners will watch it. Confirm that the Spanish version is easy to find and that any written lesson material matches the narration you approved.",
         ],
       },
     ],
     faqs: [
+      [
+        "Can I dub an English video into Spanish without a Spanish voice actor?",
+        "Yes. Upload a clear recording with one English-speaking narrator, select Spanish as the target, and choose a preset or cloned voice. Use cloning with permission and have a Spanish-speaking reviewer check the meaning, pronunciation, and timing before publishing.",
+      ],
+      [
+        "Does Spanish dubbing preserve background music and sound effects?",
+        "No. The generated narration replaces the entire original soundtrack, including music and effects. Keep any separate audio you have permission to use and add it in your editor after approving the Spanish speech. Check the final mix for intelligibility.",
+      ],
+      [
+        "How should I prepare a full course for Spanish dubbing?",
+        "Test one representative lesson first, then divide longer recordings at complete topic boundaries to fit the allowance shown in the tool. Submit each clip separately. Keep a checklist of regional wording, names, and repeated instructions, and review every result before joining or publishing the lessons.",
+      ],
       [
         "Can I choose a Spanish accent from Spain or Latin America?",
         "There is no regional accent selector in the current tool. Spanish is one target language. Listen to a short preset or cloned result before deciding whether its pronunciation and style suit your audience.",
@@ -68,7 +101,7 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       ],
       [
         "Can I use a multi-speaker Spanish interview?",
-        "DubbingNow supports clear recordings with one speaker. A multi-person interview, even with speakers taking turns, is outside the supported workflow. Overlapping conversations are not supported.",
+        "DubbingNow supports interviews with up to four speakers taking turns. Overlapping conversations are not supported.",
       ],
       [
         "Can I translate Spanish narration into English?",
@@ -79,12 +112,12 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
   portuguese: {
     title: "Portuguese Dubbing — Dub Video to Portuguese Online | DubbingNow",
     description:
-      "Portuguese dubbing for single-speaker video and audio. Translate narration to Portuguese, review pronunciation and timing, and download the new voice track.",
+      "Portuguese dubbing for video and audio with up to four speakers. Translate narration to Portuguese, review pronunciation and timing, and download the new voice track.",
     intro:
-      "Create Portuguese dubbing for a narrated lesson, a product walkthrough, or a solo audio explanation. Decide whether you are addressing listeners in Brazil or Portugal, prepare one clear speaker, and review the translated wording and voice against that audience’s expectations before publishing.",
+      "Create Portuguese dubbing for a narrated lesson, a product walkthrough, an interview, or an audio explanation. Decide whether you are addressing listeners in Brazil or Portugal, prepare clear non-overlapping speech, and review the translated wording and voice against that audience’s expectations before publishing.",
     workflowTitle: "Prepare, translate, and review your Portuguese dub",
     workflowDescription:
-      "Prepare a manageable single-speaker clip, then check regional wording, spoken instructions, and video timing.",
+      "Prepare a manageable clip with clear speech, then check regional wording, spoken instructions, and video timing.",
     steps: [
       [
         "Prepare one task",
@@ -103,7 +136,7 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       {
         title: "Portuguese dubbing for lessons and customer onboarding",
         paragraphs: [
-          "Start with something a viewer can act on: a lesson explaining one concept, a software tour, or a narrated installation step. For a course aimed at Brazilian learners, keep each uploaded recording focused on one topic. Remove classroom interruptions and questions from other people; the supported workflow needs one clear narrator, even when the original conversation has neatly separated turns.",
+          "Start with something a viewer can act on: a lesson explaining one concept, a software tour, or a narrated installation step. For a course aimed at Brazilian learners, keep each uploaded recording focused on one topic. Remove interruptions and overlapping voices. Keep questions from students if everyone takes turns and the clip has at most four speakers.",
           "For onboarding, write down the screen labels the learner must recognize. If your app still displays English menus, the Portuguese narration should help viewers identify those controls without making them guess. Ask the reviewer to follow the task from beginning to end. Check what happens when the narrator refers to a menu that disappears or a button that has moved in a newer product version.",
         ],
       },
@@ -155,16 +188,16 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       ],
       [
         "Can Portuguese be the source language?",
-        "Yes. Choose Portuguese as the original language and another supported language as the target. Review names, regional expressions, and meaning in the new audio. Use a clear single-speaker recording; conversations with several people and overlapping speech are outside the supported workflow.",
+        "Yes. Choose Portuguese as the original language and another supported language as the target. Review names, regional expressions, and meaning in the new audio. Use clear audio with up to four speakers taking turns.",
       ],
     ],
   },
   hindi: {
     title: "Hindi Dubbing — Dub Video to Hindi Online | DubbingNow",
     description:
-      "Hindi dubbing for clear, single-speaker recordings. Translate video to Hindi, try a cloned or preset voice, and check names, English terms, and audio timing.",
+      "Hindi dubbing for videos and audio with up to four speakers. Translate video to Hindi, try a cloned or preset voice, and check names, English terms, and audio timing.",
     intro:
-      "Create Hindi dubbing for a narrated lesson, an app walkthrough, or a single-speaker explanation. Prepare clear speech and short instructions, keep a checklist of product names and English terms, and ask a Hindi-speaking reviewer to check the generated narration with the original visuals.",
+      "Create Hindi dubbing for a narrated lesson, an app walkthrough, an interview, or an explainer with up to four speakers. Prepare clear speech and short instructions, keep a checklist of product names and English terms, and ask a Hindi-speaking reviewer to check the generated narration with the original visuals.",
     workflowTitle: "Make a Hindi dub your viewers can follow",
     workflowDescription:
       "Use a focused lesson, check mixed-language terminology, and review the spoken result before publishing.",
@@ -186,8 +219,9 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       {
         title: "Hindi dubbing for courses, explainers, and app lessons",
         paragraphs: [
+          "In India, some viewers prefer English narration, while others follow spoken instructions more easily in Hindi. A Hindi version of your English video reaches viewers who prefer Hindi, and bilingual viewers can choose the version they are more comfortable with. Common uses include online courses, product demos, and app walkthroughs for customers in India.",
           "Choose a lesson in which one person explains a process with a clear start, demonstration, and recap. For an English course adapted for Hindi-speaking learners, use a short representative lesson to check whether the explanation is understandable without the original narration. Break complicated instructions into separate sentences in your source recording, and leave a pause before moving to the next step on screen.",
-          "A classroom recording with questions from several people needs preparation before upload. Create a separate single-narrator explanation or record a focused summary; multiple speakers remain outside the supported workflow even when they take turns. For an app tour, keep the cursor and relevant controls visible while the narrator describes them. These practical choices give a reviewer a specific task to follow when checking the Hindi result.",
+          "For classroom recordings with more than four speakers or overlapping questions, record a focused summary. For an app tour, keep the cursor and relevant controls visible while the narrator describes them. These practical choices give a reviewer a specific task to follow when checking the Hindi result.",
         ],
       },
       {
@@ -200,6 +234,7 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       {
         title: "An example brief for a Hindi app demonstration",
         paragraphs: [
+          "An app team has an eight-minute product demo with one English-speaking narrator for its launch in India. The team splits the video between account setup and the first export, saves two roughly four-minute H.264 MP4 clips, then signs in and checks the upload allowance before submitting each clip. The team selects English as the source and Hindi as the target. Each clip enters the queue for transcription, translation, voice generation, and audio alignment. Turnaround varies with the queue, clip length, and voice mode. After a Hindi-speaking colleague previews both results, the team downloads the dubbed clips and joins them in a video editor for the launch.",
           "Imagine a recording explaining, “Choose Export, select PDF, and check the file before sharing it.” Prepare the clip so the Export control and PDF option remain visible while they are mentioned. Pause while the document opens. Give the reviewer the English labels and the intended action, then ask whether a Hindi-speaking viewer could complete the task by listening to the translated narration and looking at the screen.",
           "Listen for the product name and PDF, then check that the order of the actions has survived translation. Apply the same check to measurements, account names, dates, prices, and numbered steps. If a source instruction is vague, make it more explicit and test a new short recording. A generated voice can sound confident while an important term or condition has changed, so use the original explanation as the reference for your review.",
         ],
@@ -222,7 +257,7 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
     faqs: [
       [
         "Can I dub a Hindi video into English?",
-        "Yes. Choose Hindi as the source and English as the target for a clear, single-speaker recording. This Hindi-to-English dubbing workflow works well for solo YouTube narration or a course lesson. Ask a fluent reviewer to check Hindi idioms, names, and English words already present in the source.",
+        "Yes. Choose Hindi as the source and English as the target for a clear recording with up to four speakers. This Hindi-to-English dubbing workflow works well for YouTube videos, interviews, or course lessons. Ask a fluent reviewer to check Hindi idioms, names, and English words already present in the source.",
       ],
       [
         "Does the tool handle regional Hindi accents?",
@@ -231,6 +266,14 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       [
         "Can I dub a Bollywood clip without losing the original audio?",
         "Your original file stays intact. The exported Hindi dub uses a new soundtrack, including in place of the original music and effects. For a Bollywood clip you have permission to adapt, use one isolated narrator and add any separately licensed music or effects in your editor after downloading the dub.",
+      ],
+      [
+        "Can I dub an English video into Hindi without a Hindi voice actor?",
+        "Yes. Upload a clear English video (up to four speakers taking turns) and select Hindi as the target. Choose a preset voice or clone the original speaker with permission, then have a Hindi-speaking reviewer check the result.",
+      ],
+      [
+        "Does Hindi dubbing keep the original background music?",
+        "The dubbed video replaces the original soundtrack. Add separately licensed music in your editor after approving the Hindi narration.",
       ],
       [
         "Can I choose Hinglish or control individual pronunciations?",
@@ -242,15 +285,11 @@ export const languageContent: Record<string, LanguageContent | undefined> = {
       ],
       [
         "Can I use a long Hindi course or classroom discussion?",
-        "Check the duration and file-size limit displayed before each upload, and divide longer lessons at natural topic boundaries. Use one clear narrator per recording. A classroom discussion with several speakers or overlapping dialogue needs a separately prepared single-speaker explanation before it fits this workflow.",
+        "Check the duration and file-size limit displayed before each upload, and divide longer lessons at natural topic boundaries. Use up to four speakers taking turns. For overlapping dialogue, prepare a separate summary.",
       ],
       [
         "Can I download a Hindi video with the original picture?",
         "Yes, when you start with a supported video. Keep the original file available: the browser combines its picture with the translated track for download. If you return to the job later, you may need to select that same video again. Audio-only input produces an audio download.",
-      ],
-      [
-        "Can Hindi be the original language?",
-        "Yes. Choose Hindi as the source and a different supported language as the target. Review mixed Hindi and English terminology, names, and the intended meaning in the translated audio. The workflow translates the narration and does not change interface labels or slides.",
       ],
     ],
   },

@@ -3,9 +3,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-const ffmpeg = process.env.FFMPEG_PATH || "/Users/h0270/miniconda3/bin/ffmpeg";
-const ffprobe =
-  process.env.FFPROBE_PATH || "/Users/h0270/miniconda3/bin/ffprobe";
+const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
+const ffprobe = process.env.FFPROBE_PATH || "ffprobe";
 function probe(file: string) {
   return JSON.parse(
     execFileSync(
@@ -131,8 +130,10 @@ test("silent input is rejected and rotated video retains orientation through the
   await unlock(page);
   await expect(page.getByText("30s free trial")).toBeVisible();
   await page.locator("#recording-file").setInputFiles(silent);
-  await page.getByRole("button", { name: "Dub Video Free" }).click();
   await expect(page.locator(".tool-error")).toContainText("no audio track");
+  await expect(
+    page.getByRole("button", { name: "Dub Video Free" }),
+  ).toBeDisabled();
   await page.locator("#recording-file").setInputFiles(rotated);
   await page.getByRole("button", { name: "Dub Video Free" }).click();
   const output = testInfo.outputPath("rotated-dubbed.mp4");

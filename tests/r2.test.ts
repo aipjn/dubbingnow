@@ -240,6 +240,10 @@ test("cloud pipeline reads from R2 and publishes immutable results; fresh server
     assert.equal(result.status, 200);
     const body = await result.json();
     assert.equal(body.result._storageKey, undefined);
+    assert.equal(body.result._timelineLease, undefined);
+    assert.deepEqual(body.result.segments, [
+      { start: 0, end: 1, originalText: "Hello", translatedText: "Hola" },
+    ]);
     const url = new URL(body.result.download.url),
       redirect = await backend.handle(new Request(url), [
         "files",

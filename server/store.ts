@@ -4,11 +4,13 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type {
   BillingPolicy,
+  CheckoutStatus,
   CreditEntry,
   Job,
   JobResult,
   JobStatus,
   ManagedUser,
+  PaidPlanId,
   Quota,
   Quote,
   QuoteRequest,
@@ -132,6 +134,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,actor TEXT NOT NULL,action TEXT NOT NULL,target TEXT NOT NULL,before_json TEXT NOT NULL,after_json TEXT NOT NULL,created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS daily_usage(id TEXT PRIMARY KEY,used INTEGER NOT NULL CHECK(used>=0));
       CREATE TABLE IF NOT EXISTS worker_heartbeats(id TEXT PRIMARY KEY,updated INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS checkouts(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES accounts(id),plan_id TEXT NOT NULL,provider TEXT NOT NULL,provider_session_id TEXT,status TEXT NOT NULL,credits_granted INTEGER NOT NULL DEFAULT 0,amount_minor INTEGER NOT NULL,currency TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,expires INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS checkouts_owner ON checkouts(owner,created);
+      CREATE TABLE IF NOT EXISTS billing_events(id TEXT PRIMARY KEY,provider TEXT NOT NULL,type TEXT NOT NULL,owner TEXT,checkout_id TEXT,subscription_id TEXT,processed INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES accounts(id),plan_id TEXT NOT NULL,provider TEXT NOT NULL,provider_customer_id TEXT,status TEXT NOT NULL,cycle_start TEXT,cycle_end TEXT,updated INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS subscriptions_owner ON subscriptions(owner,updated);
+      CREATE TABLE IF NOT EXISTS seed_tasks(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES accounts(id),workflow TEXT NOT NULL,filename TEXT NOT NULL,target_language TEXT,ticket TEXT NOT NULL,credits INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS seed_tasks_owner ON seed_tasks(owner,created);
       PRAGMA user_version=1;`);
     this.run(
       "INSERT OR IGNORE INTO settings VALUES(1,?)",
@@ -971,7 +980,7 @@ export class Store {
       Date.now(),
       status === "completed" ? 100 : row.progress,
       result ? JSON.stringify(result) : null,
-      error ? JSON.stringify(error) : null,
+      error ? JSON.stringify({ ...error, stage: row.status }) : null,
       row.id,
     );
     if (row.kind === "user") {
@@ -1156,5 +1165,346 @@ export class Store {
       "Processing stopped.",
       409,
     );
+  }
+  createCheckout(
+    actor: Actor,
+    input: {
+      id: string;
+      planId: PaidPlanId;
+      provider: string;
+      providerSessionId: string;
+      amountMinor: number;
+      currency: string;
+      expiresAt: string;
+    },
+  ) {
+    this.requireUser(actor);
+    const now = Date.now();
+    const expires = Date.parse(input.expiresAt) || now + 30 * 60_000;
+    this.run(
+      "INSERT INTO checkouts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      input.id,
+      actor.id,
+      input.planId,
+      input.provider,
+      input.providerSessionId,
+      "pending",
+      0,
+      input.amountMinor,
+      input.currency,
+      now,
+      now,
+      expires,
+    );
+  }
+  getCheckout(actor: Actor, id: string): CheckoutStatus {
+    this.requireUser(actor);
+    const row = this.get<{
+      id: string;
+      owner: string;
+      status: CheckoutStatus["status"];
+      credits_granted: number;
+      expires: number;
+    }>(
+      "SELECT id,owner,status,credits_granted,expires FROM checkouts WHERE id=?",
+      id,
+    );
+    if (!row || row.owner !== actor.id)
+      throw new BackendError(
+        "CHECKOUT_EXPIRED",
+        "No active checkout was found.",
+        410,
+      );
+    const status =
+      row.status === "pending" && row.expires < Date.now()
+        ? "expired"
+        : row.status;
+    return { id: row.id, status, creditsGranted: row.credits_granted };
+  }
+  applyPaidInvoiceWebhook(input: {
+    eventId: string;
+    eventType: string;
+    provider: string;
+    orderId?: string;
+    subscriptionId?: string;
+    customerId?: string;
+    cycleStart?: string;
+    cycleEnd?: string;
+    planCredits: (planId: string) => { name: string; credits: number } | null;
+  }): { duplicate: boolean; creditsGranted: number; owner: string | null } {
+    return this.transaction(() => {
+      const seen = this.get<{ id: string }>(
+        "SELECT id FROM billing_events WHERE id=?",
+        input.eventId,
+      );
+      if (seen) return { duplicate: true, creditsGranted: 0, owner: null };
+      const now = Date.now();
+      const checkout = input.orderId
+        ? this.get<{
+            id: string;
+            owner: string;
+            plan_id: string;
+            status: string;
+          }>(
+            "SELECT id,owner,plan_id,status FROM checkouts WHERE id=?",
+            input.orderId,
+          )
+        : undefined;
+      if (checkout) {
+        const plan = input.planCredits(checkout.plan_id);
+        let granted = 0;
+        if (checkout.status !== "paid" && plan && plan.credits > 0) {
+          this.run(
+            "UPDATE wallets SET available=available+? WHERE owner=?",
+            plan.credits,
+            checkout.owner,
+          );
+          this.entry(
+            checkout.owner,
+            "purchase",
+            plan.credits,
+            `${plan.name} purchase (${input.provider})`,
+          );
+          this.run(
+            "UPDATE checkouts SET status='paid',credits_granted=?,updated=? WHERE id=?",
+            plan.credits,
+            now,
+            checkout.id,
+          );
+          granted = plan.credits;
+        }
+        if (input.subscriptionId) {
+          this.run(
+            "INSERT INTO subscriptions VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status='active',cycle_start=COALESCE(excluded.cycle_start,subscriptions.cycle_start),cycle_end=COALESCE(excluded.cycle_end,subscriptions.cycle_end),updated=excluded.updated",
+            input.subscriptionId,
+            checkout.owner,
+            checkout.plan_id,
+            input.provider,
+            input.customerId ?? null,
+            "active",
+            input.cycleStart ?? null,
+            input.cycleEnd ?? null,
+            now,
+          );
+        }
+        this.run(
+          "INSERT INTO billing_events VALUES(?,?,?,?,?,?,?)",
+          input.eventId,
+          input.provider,
+          input.eventType,
+          checkout.owner,
+          checkout.id,
+          input.subscriptionId ?? null,
+          now,
+        );
+        return { duplicate: false, creditsGranted: granted, owner: checkout.owner };
+      }
+      if (input.subscriptionId) {
+        const sub = this.get<{ id: string; owner: string; plan_id: string }>(
+          "SELECT id,owner,plan_id FROM subscriptions WHERE id=?",
+          input.subscriptionId,
+        );
+        if (sub) {
+          const plan = input.planCredits(sub.plan_id);
+          let granted = 0;
+          if (plan && plan.credits > 0) {
+            this.run(
+              "UPDATE wallets SET available=available+? WHERE owner=?",
+              plan.credits,
+              sub.owner,
+            );
+            this.entry(
+              sub.owner,
+              "purchase",
+              plan.credits,
+              `${plan.name} renewal (${input.provider})`,
+            );
+            granted = plan.credits;
+          }
+          this.run(
+            "UPDATE subscriptions SET status='active',cycle_start=COALESCE(?,cycle_start),cycle_end=COALESCE(?,cycle_end),updated=? WHERE id=?",
+            input.cycleStart ?? null,
+            input.cycleEnd ?? null,
+            now,
+            sub.id,
+          );
+          this.run(
+            "INSERT INTO billing_events VALUES(?,?,?,?,?,?,?)",
+            input.eventId,
+            input.provider,
+            input.eventType,
+            sub.owner,
+            null,
+            sub.id,
+            now,
+          );
+          return { duplicate: false, creditsGranted: granted, owner: sub.owner };
+        }
+      }
+      this.run(
+        "INSERT INTO billing_events VALUES(?,?,?,?,?,?,?)",
+        input.eventId,
+        input.provider,
+        input.eventType,
+        null,
+        input.orderId ?? null,
+        input.subscriptionId ?? null,
+        now,
+      );
+      return { duplicate: false, creditsGranted: 0, owner: null };
+    });
+  }
+  recordBillingLifecycleWebhook(input: {
+    eventId: string;
+    eventType: string;
+    provider: string;
+    subscriptionId?: string;
+    status?: string;
+  }): { duplicate: boolean } {
+    return this.transaction(() => {
+      const seen = this.get<{ id: string }>(
+        "SELECT id FROM billing_events WHERE id=?",
+        input.eventId,
+      );
+      if (seen) return { duplicate: true };
+      const now = Date.now();
+      let owner: string | null = null;
+      if (input.subscriptionId) {
+        const sub = this.get<{ owner: string }>(
+          "SELECT owner FROM subscriptions WHERE id=?",
+          input.subscriptionId,
+        );
+        owner = sub?.owner ?? null;
+        if (sub && input.status) {
+          this.run(
+            "UPDATE subscriptions SET status=?,updated=? WHERE id=?",
+            input.status,
+            now,
+            input.subscriptionId,
+          );
+        }
+      }
+      this.run(
+        "INSERT INTO billing_events VALUES(?,?,?,?,?,?,?)",
+        input.eventId,
+        input.provider,
+        input.eventType,
+        owner,
+        null,
+        input.subscriptionId ?? null,
+        now,
+      );
+      return { duplicate: false };
+    });
+  }
+  chargeSeedCredits(
+    actor: Actor,
+    input: { jobId: string; credits: number; note: string },
+  ) {
+    this.requireUser(actor);
+    return this.transaction(() => {
+      const wallet = this.get<{ available: number }>(
+        "SELECT available FROM wallets WHERE owner=?",
+        actor.id,
+      );
+      requireValue(
+        wallet && wallet.available >= input.credits,
+        "INSUFFICIENT_CREDITS",
+        `This tool needs ${input.credits} credits. You have ${wallet?.available ?? 0} available.`,
+        402,
+      );
+      this.run(
+        "UPDATE wallets SET available=available-? WHERE owner=?",
+        input.credits,
+        actor.id,
+      );
+      this.entry(actor.id, "consume", -input.credits, input.note, input.jobId);
+    });
+  }
+  refundSeedCredits(jobId: string, note: string) {
+    return this.transaction(() => {
+      const charge = this.get<{ owner: string; delta: number }>(
+        "SELECT owner,delta FROM credits WHERE job_id=? AND type='consume' LIMIT 1",
+        jobId,
+      );
+      if (!charge || charge.delta >= 0) return false;
+      const already = this.get<{ id: string }>(
+        "SELECT id FROM credits WHERE job_id=? AND type='release' LIMIT 1",
+        jobId,
+      );
+      if (already) return false;
+      const amount = Math.abs(charge.delta);
+      this.run(
+        "UPDATE wallets SET available=available+? WHERE owner=?",
+        amount,
+        charge.owner,
+      );
+      this.entry(charge.owner, "release", amount, note, jobId);
+      return true;
+    });
+  }
+  saveSeedTask(
+    actor: Actor,
+    input: {
+      id: string;
+      workflow: string;
+      filename: string;
+      targetLanguage?: string;
+      ticket: string;
+      credits: number;
+    },
+  ) {
+    this.requireUser(actor);
+    const now = Date.now();
+    this.run(
+      "INSERT OR REPLACE INTO seed_tasks VALUES(?,?,?,?,?,?,?,?,?,?)",
+      input.id,
+      actor.id,
+      input.workflow,
+      input.filename.slice(0, 200),
+      input.targetLanguage ?? null,
+      input.ticket,
+      input.credits,
+      "queued",
+      now,
+      now,
+    );
+  }
+  updateSeedTaskStatus(id: string, status: string) {
+    this.run(
+      "UPDATE seed_tasks SET status=?,updated=? WHERE id=?",
+      status,
+      Date.now(),
+      id,
+    );
+  }
+  listSeedTasks(actor: Actor, limit = 20) {
+    this.requireUser(actor);
+    const rows = this.all<{
+      id: string;
+      workflow: string;
+      filename: string;
+      target_language: string | null;
+      ticket: string;
+      credits: number;
+      status: string;
+      created: number;
+      updated: number;
+    }>(
+      "SELECT id,workflow,filename,target_language,ticket,credits,status,created,updated FROM seed_tasks WHERE owner=? ORDER BY created DESC LIMIT ?",
+      actor.id,
+      limit,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      workflow: r.workflow,
+      filename: r.filename,
+      targetLanguage: r.target_language,
+      ticket: r.ticket,
+      credits: r.credits,
+      status: r.status,
+      createdAt: iso(r.created),
+      updatedAt: iso(r.updated),
+    }));
   }
 }

@@ -1,22 +1,43 @@
 import path from "node:path";
 import { rm } from "node:fs/promises";
 import type { ServerConfig } from "./config";
-import type { JobStatus, VoiceTier } from "../lib/api/types";
+import type { DubbingSegment, JobStatus, VoiceTier } from "../lib/api/types";
+import type { PresetVoice } from "../lib/preset-voices";
 import type {
   Segment,
   SpeechProvider,
   VoicePresentation,
   TranslatedSegmentHandler,
 } from "./providers/google";
-import { decodeChunk, alignSegment, AudioWriter } from "./media";
-import { requireValue } from "./errors";
+import { planSpeechTiming } from "./speech-timing";
+import { decodeChunk, prepareSpeech, alignSegment, AudioWriter } from "./media";
+import { requireValue, checkSpeakerCount } from "./errors";
 import { PipelineMetrics, mapConcurrent } from "./pipeline-metrics";
 import {
   scanReferences,
+  pickSpeakerReferenceWindow,
+  referenceMessage,
+  type ReferenceIssue,
   rankReferences,
   type ReferenceCandidate,
 } from "./voice-reference";
 
+// Keep the written address in subtitles. A trailing comma may be spoken as "coma".
+export function speechText(text: string, language: string) {
+  if (!/^es(?:-|$)/i.test(language) || !text.includes("@")) return text;
+  return text.replace(
+    /([\w.+-]+)@([\w-]+(?:\.[\w-]+)+)(,?)/g,
+    (_, local: string, domain: string, comma: string, index: number) => {
+      const address = local + " arroba " + domain.replaceAll(".", " punto ");
+      return (
+        address +
+        (comma && text.slice(index + local.length + domain.length + 2).trim()
+          ? comma
+          : "")
+      );
+    },
+  );
+}
 export interface PipelineInput {
   source: string;
   audioDuration: number;
@@ -26,6 +47,7 @@ export interface PipelineInput {
   targetLanguage: string;
   tier: VoiceTier;
   mode: "preset" | "clone";
+  presetVoice?: PresetVoice;
   consentFiles: Map<number, string>;
   dir: string;
 }
@@ -35,6 +57,7 @@ export interface PipelineReport {
   segments: number;
   speakers: number;
   concurrency: number;
+  fallbackSpeakers: number[];
   references: ReferenceCandidate[];
   referenceRejections: Record<string, number>;
   timings: ReturnType<PipelineMetrics["snapshot"]>;
@@ -42,6 +65,7 @@ export interface PipelineReport {
   savedVoiceReused?: boolean;
   streamingText?: boolean;
   synthesisCharacters?: number;
+  speechTiming: ReturnType<typeof planSpeechTiming>;
 }
 export async function analyzeRecording(
   config: ServerConfig,
@@ -63,6 +87,7 @@ export async function analyzeRecording(
     context = "",
     count = 0;
   let candidates: ReferenceCandidate[] = [];
+  const issues: ReferenceIssue[] = [];
   const rejections: Record<string, number> = {};
   for (let start = 0; start < input.audioDuration; start += 120) {
     signal.throwIfAborted();
@@ -111,6 +136,7 @@ export async function analyzeRecording(
                     },
                   )
               : undefined,
+            start + input.offset,
           ),
         )
       : await metrics.measure("transcribe", () =>
@@ -120,6 +146,7 @@ export async function analyzeRecording(
             input.sourceLanguage,
             context,
             signal,
+            start + input.offset,
           ),
         );
     if (transcript.translatedSegments)
@@ -146,13 +173,42 @@ export async function analyzeRecording(
         speakers.set(segment.speaker, segment.voicePresentation || "neutral");
       segment.voicePresentation = speakers.get(segment.speaker);
     }
+    checkSpeakerCount(speakers.size, config.maxSpeakers);
     if (input.mode === "clone") {
       const scan = await metrics.measure("referenceSelection", async () =>
         scanReferences(chunk, transcript.segments, start),
       );
+      for (const issue of scan.issues)
+        issues.push({
+          ...issue,
+          start: issue.start + input.offset,
+          end: issue.end + input.offset,
+        });
       candidates = rankReferences([...candidates, ...scan.candidates]);
       for (const [reason, n] of Object.entries(scan.rejected))
         rejections[reason] = (rejections[reason] || 0) + n;
+      // Audio-quality checks are advisory only: prefer the cleanest passage when
+      // available, otherwise always take each speaker's best spoken window and
+      // let the user decide whether to enable Separate source audio.
+      const missingSpeakers = new Set(
+        transcript.segments
+          .map((s) => s.speaker)
+          .filter((sp) => !candidates.some((c) => c.speaker === sp)),
+      );
+      if (missingSpeakers.size > 0) {
+        const directMatches: ReferenceCandidate[] = [];
+        for (const sp of missingSpeakers) {
+          const picked = pickSpeakerReferenceWindow(
+            transcript.segments,
+            sp,
+            start,
+          );
+          if (picked) directMatches.push(picked);
+        }
+        if (directMatches.length > 0) {
+          candidates = rankReferences([...candidates, ...directMatches]);
+        }
+      }
     }
     context = transcript.segments
       .map(
@@ -181,6 +237,7 @@ export async function analyzeRecording(
     count,
     candidates,
     rejections,
+    issues,
   };
 }
 
@@ -221,6 +278,7 @@ export async function dubRecording(
     provider.requiresConsentRecording === false &&
     provider.transcribeTranslated
   );
+  const fallback = new Set<number>();
   async function synthesize(
     segment: Segment,
     index: number,
@@ -232,28 +290,25 @@ export async function dubRecording(
     if (start >= input.duration) return null;
     metrics.mark("firstSynthesisStart");
     const clip = await metrics.measure("synthesize", () =>
-      provider.speak(
-        segment.text,
+      (fallback.has(segment.speaker) && provider.speakPreset
+        ? provider.speakPreset
+        : provider.speak
+      ).call(
+        provider,
+        speechText(segment.text, input.targetLanguage),
         segment.speaker,
         input.tier,
         input.targetLanguage,
         child,
         presentation,
         voice,
+        input.presetVoice,
       ),
     );
     metrics.audioReady();
-    const file = await metrics.measure("align", () =>
-      alignSegment(
-        config,
-        clip,
-        input.dir,
-        index,
-        Math.min(segment.end - segment.start, input.duration - start),
-        child,
-      ),
+    return metrics.measure("probeSpeech", () =>
+      prepareSpeech(config, clip, input.dir, index, child),
     );
-    return { file, start };
   }
   const early: ReturnType<typeof synthesize>[] = [];
   const active = new Set<ReturnType<typeof synthesize>>();
@@ -272,7 +327,7 @@ export async function dubRecording(
       "This test uses one saved voice. Choose a single-speaker recording until more voices are enabled.",
     );
     metrics.mark("firstTranslatedSegment");
-    // Backpressure bounds real in-flight TTS+alignment, including across audio chunks.
+    // Backpressure bounds real in-flight TTS and audio probing, including across audio chunks.
     while (active.size >= concurrency) await Promise.race(active);
     signal.throwIfAborted();
     const task = synthesize(
@@ -298,6 +353,7 @@ export async function dubRecording(
       count,
       candidates,
       rejections,
+      issues,
     } = await analyzeRecording(
       config,
       provider,
@@ -309,12 +365,6 @@ export async function dubRecording(
       streaming ? onSegment : undefined,
     );
     metrics.mark("analysisCompleted");
-    requireValue(
-      speakers.size <= (config.maxSpeakers ?? 8),
-      "INVALID_REQUEST",
-      `Choose a recording with at most ${config.maxSpeakers ?? 8} speaker(s). Your reservation was returned.`,
-      422,
-    );
     const selected = [...speakers.keys()].map((s) =>
       candidates.find((c) => c.speaker === s),
     );
@@ -328,16 +378,15 @@ export async function dubRecording(
       // New clones always wait for full validation; speculative TTS only uses an existing Fish voice.
       for (const speaker of speakers.keys()) {
         requireValue(
+          existingVoice || candidates.some((c) => c.speaker === speaker),
+          "INVALID_REQUEST",
+          `${referenceMessage(speaker, issues)} Try Remove Music first to isolate speech, or switch to a preset voice.`,
+        );
+        requireValue(
           provider.requiresConsentRecording === false ||
             input.consentFiles.has(speaker),
           "INVALID_REQUEST",
           `Add the original speaker's consent recording for speaker ${speaker + 1}.`,
-        );
-        requireValue(
-          existingVoice || candidates.some((c) => c.speaker === speaker),
-          "PROCESSING_FAILED",
-          `Speaker ${speaker + 1} needs a clean, natural 10–30 second passage without overlapping voices.`,
-          422,
         );
       }
     }
@@ -370,7 +419,7 @@ export async function dubRecording(
             return;
           }
           await mapConcurrent(
-            selected as ReferenceCandidate[],
+            selected.filter((c): c is ReferenceCandidate => !!c),
             concurrency,
             child,
             async (candidate, i, s) => {
@@ -426,6 +475,14 @@ export async function dubRecording(
       },
     );
     const segments = translated.flat();
+    const timeline: DubbingSegment[] = [];
+    const originals = batches.flat();
+    requireValue(
+      segments.length === originals.length,
+      "PROCESSING_FAILED",
+      "The translation could not be matched to the transcript.",
+      502,
+    );
     requireValue(
       !early.length || early.length === segments.length,
       "PROCESSING_FAILED",
@@ -435,7 +492,7 @@ export async function dubRecording(
     if (segments.length) metrics.mark("firstTranslatedSegment");
     let finished = 0;
     await stage("synthesizing", 50);
-    const aligned = await mapConcurrent(
+    const prepared = await mapConcurrent(
       segments,
       concurrency,
       signal,
@@ -455,17 +512,54 @@ export async function dubRecording(
         return result;
       },
     );
+    await stage("aligning", 90);
+    const clips = prepared.flatMap((clip, index) => {
+      if (!clip) return [];
+      const segment = segments[index];
+      const start = segment.start + input.offset;
+      const end = Math.min(input.duration, segment.end + input.offset);
+      return [
+        {
+          clip,
+          index,
+          start,
+          end,
+          speaker: segment.speaker,
+          seconds: clip.seconds,
+        },
+      ];
+    });
+    const speechTiming = planSpeechTiming(clips);
+    for (const [i, { index }] of clips.entries()) {
+      const { start, end } = speechTiming[i];
+      timeline.push({
+        start,
+        end,
+        originalText: originals[index].text,
+        translatedText: segments[index].text,
+      });
+    }
+    const aligned = await mapConcurrent(
+      clips,
+      concurrency,
+      signal,
+      async ({ clip }, i, child) => {
+        const { start, end } = speechTiming[i];
+        const file = await metrics.measure("align", () =>
+          alignSegment(config, clip, end - start, child),
+        );
+        return { file, start };
+      },
+    );
     const output = path.join(input.dir, "result.wav"),
       writer = new AudioWriter(output, input.duration);
     try {
-      await stage("aligning", 90);
       await metrics.measure("write", async () => {
         await writer.init();
-        for (const item of aligned)
-          if (item) {
-            await writer.add(item.file, item.start, signal);
-            await rm(item.file, { force: true });
-          }
+        for (const item of aligned) {
+          await writer.add(item.file, item.start, signal);
+          await rm(item.file, { force: true });
+        }
       });
     } finally {
       await metrics.measure("flush", () => writer.close());
@@ -477,15 +571,18 @@ export async function dubRecording(
       segments: count,
       speakers: speakers.size,
       concurrency,
+      fallbackSpeakers: [...fallback].map((id) => id + 1),
       references: selected.filter((c): c is ReferenceCandidate => !!c),
       referenceRejections: rejections,
+      speechTiming,
       timings: metrics.snapshot(),
       cloneProvider:
         input.mode === "clone" ? provider.cloneProvider || "google" : undefined,
       savedVoiceReused: !!existingVoice,
       streamingText: streaming && early.length > 0,
       synthesisCharacters: segments.reduce(
-        (sum, segment) => sum + segment.text.length,
+        (sum, segment) =>
+          sum + speechText(segment.text, input.targetLanguage).length,
         0,
       ),
     };
@@ -493,6 +590,7 @@ export async function dubRecording(
       output,
       sourceLanguage: detected,
       speakerCount: speakers.size,
+      timeline,
       report,
     };
   } finally {

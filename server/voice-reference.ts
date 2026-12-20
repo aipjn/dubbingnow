@@ -11,7 +11,39 @@ export interface ReferenceCandidate {
   rmsDb: number;
   longestSilenceSeconds: number;
 }
+const maxPause = 0.9;
+const reasons = {
+  too_short: "the continuous passage is under 10 seconds",
+  overlap: "another voice was detected at the same time",
+  unverified: "speech quality could not be verified",
+  unclear: "the voice was not clearly isolated",
+  delivery: "natural speaking delivery could not be verified",
+  clipping: "the audio clips and may sound distorted",
+  silence: "there is too much silence",
+  level: "the recording is too quiet or too loud",
+  insufficient_speech: "too few spoken words were recognized",
+};
+export interface ReferenceIssue {
+  speaker: number;
+  start: number;
+  end: number;
+  reason: keyof typeof reasons;
+}
+export function referenceMessage(speaker: number, issues: ReferenceIssue[]) {
+  const issue = issues
+    .filter((i) => i.speaker === speaker)
+    .sort(
+      (a, b) =>
+        Number(a.reason === "too_short") - Number(b.reason === "too_short") ||
+        b.end - b.start - (a.end - a.start),
+    )[0];
+  const detail = issue
+    ? ` At ${issue.start.toFixed(2)}–${issue.end.toFixed(2)}s, ${reasons[issue.reason]}.`
+    : "";
+  return `Speaker ${speaker + 1} needs a clean, natural 10–30 second passage without overlapping voices.${detail}`;
+}
 export interface ReferenceScan {
+  issues: ReferenceIssue[];
   candidates: ReferenceCandidate[];
   rejected: Record<string, number>;
 }
@@ -60,7 +92,10 @@ export function scanReferences(
   wav: Buffer,
   segments: Segment[],
   offset = 0,
+  options: { allowUnclear?: boolean; minDuration?: number } = {},
 ): ReferenceScan {
+  const allowUnclear = options.allowUnclear === true;
+  const minDuration = options.minDuration ?? 10;
   const pcm = wavPcm(wav),
     frameSamples = 480;
   const frames: {
@@ -87,7 +122,18 @@ export function scanReferences(
   }
   const candidates: ReferenceCandidate[] = [],
     rejected: Record<string, number> = {};
-  const reject = (reason: string) => {
+  const issues: ReferenceIssue[] = [];
+  const reject = (
+    reason: ReferenceIssue["reason"],
+    first: Segment,
+    last: Segment,
+  ) => {
+    issues.push({
+      speaker: first.speaker,
+      start: offset + first.start,
+      end: offset + last.end,
+      reason,
+    });
     rejected[reason] = (rejected[reason] || 0) + 1;
   };
   for (let i = 0; i < segments.length; i++) {
@@ -98,23 +144,35 @@ export function scanReferences(
       if (
         last.speaker !== first.speaker ||
         (j > i &&
-          (last.start - previous.end > 0.35 ||
+          (last.start > previous.end + maxPause ||
             last.start < previous.end - 0.03))
       )
         break;
       const quality = last.referenceQuality;
       if (
-        !quality?.cleanSpeech ||
+        !quality ||
+        quality.overlappingSpeech ||
         !quality.naturalDelivery ||
-        quality.overlappingSpeech
+        (!allowUnclear && !quality.cleanSpeech)
       ) {
-        reject("unclean_or_unnatural_or_unverified");
+        if (i === j)
+          reject(
+            !quality
+              ? "unverified"
+              : quality.overlappingSpeech
+                ? "overlap"
+                : !quality.cleanSpeech
+                  ? "unclear"
+                  : "delivery",
+            last,
+            last,
+          );
         break;
       }
       const duration = last.end - first.start;
       if (duration > 30) break;
-      if (duration < 10) {
-        reject("too_short");
+      if (duration < minDuration) {
+        reject("too_short", first, last);
         continue;
       }
       const selection = frames.slice(
@@ -144,15 +202,15 @@ export function scanReferences(
         clippedRatio = clips / samples;
       const rmsDb = 10 * Math.log10(Math.max(1e-12, energy / samples));
       if (clippedRatio > 0.002) {
-        reject("clipping");
+        reject("clipping", first, last);
         continue;
       }
-      if (activeRatio < 0.65 || longest * 0.02 > 0.9) {
-        reject("silence");
+      if (activeRatio < 0.65 || longest * 0.02 > maxPause) {
+        reject("silence", first, last);
         continue;
       }
       if (rmsDb < -35 || rmsDb > -8) {
-        reject("level");
+        reject("level", first, last);
         continue;
       }
       const text = segments
@@ -161,7 +219,7 @@ export function scanReferences(
         .join(" ");
       const letters = text.match(/[\p{L}\p{N}]/gu) || [];
       if (letters.length < 15) {
-        reject("insufficient_speech");
+        reject("insufficient_speech", first, last);
         continue;
       }
       const variety =
@@ -172,7 +230,8 @@ export function scanReferences(
         20 * (1 - Math.abs(duration - 20) / 20) +
         10 * (1 - Math.min(1, Math.abs(rmsDb + 20) / 20)) +
         10 * Math.min(1, variety * 3) +
-        (/[.!?。！？]["'”’）)]?$/.test(last.text.trim()) ? 5 : 0);
+        (/[.!?。！？]["'”’）)]?$/.test(last.text.trim()) ? 5 : 0) -
+        (allowUnclear ? 25 : 0);
       candidates.push({
         speaker: first.speaker,
         start: offset + first.start,
@@ -185,8 +244,53 @@ export function scanReferences(
       });
     }
   }
-  return { candidates: rankReferences(candidates), rejected };
+  return { candidates: rankReferences(candidates), rejected, issues };
 }
+
+/**
+ * Pick the best contiguous speech window for a speaker without enforcing
+ * audio-cleanliness gates. Users decide whether to enable source separation.
+ */
+export function pickSpeakerReferenceWindow(
+  segments: Segment[],
+  speaker: number,
+  offset = 0,
+): ReferenceCandidate | undefined {
+  let best: ReferenceCandidate | undefined;
+  for (let i = 0; i < segments.length; i++) {
+    const first = segments[i];
+    if (first.speaker !== speaker) continue;
+    for (let j = i; j < segments.length; j++) {
+      const last = segments[j];
+      const previous = segments[j - 1];
+      if (
+        last.speaker !== speaker ||
+        (j > i &&
+          (last.start > previous.end + 2.5 || last.start < previous.end - 0.05))
+      )
+        break;
+      const duration = last.end - first.start;
+      if (duration <= 0) continue;
+      if (duration > 30) break;
+      const score =
+        20 - Math.abs(Math.min(duration, 25) - 18) + (duration >= 6 ? 10 : 0);
+      if (!best || score > best.score) {
+        best = {
+          speaker,
+          start: offset + first.start,
+          end: offset + last.end,
+          score,
+          activeRatio: 1,
+          clippedRatio: 0,
+          rmsDb: -20,
+          longestSilenceSeconds: 0,
+        };
+      }
+    }
+  }
+  return best;
+}
+
 export function rankReferences(candidates: ReferenceCandidate[], limit = 3) {
   const selected: ReferenceCandidate[] = [];
   for (const c of [...candidates].sort(

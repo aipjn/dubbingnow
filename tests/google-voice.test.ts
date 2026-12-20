@@ -17,6 +17,8 @@ test("combined transcription preserves original text for reference selection and
         .translatedText,
     );
     assert.match(body.input[0].text, /keeping text as the verbatim ORIGINAL/);
+    assert.match(body.input[0].text, /12 words in 4 seconds/);
+    assert.match(body.input[0].text, /quantities, units and negation/);
     assert.equal(body.store, false);
     return Response.json({
       status: "completed",
@@ -93,7 +95,7 @@ test("combined transcription rejects missing translation and invalid timing", as
         "",
         signal(),
       ),
-      /invalid transcript|could not be aligned/,
+      /invalid transcript|timestamps extend beyond the audio/,
     );
   }
 });

@@ -27,6 +27,7 @@ test("OpenAPI defines every client operation and all internal references resolve
       "updatePolicy",
       "getCheckout",
       "getCapabilities",
+      "generateSpeech",
       "getQuota",
       "createUpload",
       "completeUpload",
