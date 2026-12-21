@@ -12,7 +12,7 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 
 - 源码核验日期：2026-10-31；覆盖工作目录中由 `app/sitemap.ts` 枚举的全部 26 个公开页面及 6 个不索引的业务页面。
 - `/auto-dubbing` Title 及全站涉及 `single-speaker` 的 meta description 已按用户明确授权于 2026-12-20 同步更新（保留全部页面主词、URL、H1 与 canonical 不变）。
-- 定价页 H1 和 meta description 单独于 2026-11-09 按订阅定价页源码核验。
+- 2026-12-21 核对定价页源码，Title 和 meta description 补充一次性付费选项，主词、H1 和 canonical 保持不变。
 - `/video-translation` 和 `/split-stems` 的 Title、H1、canonical 和 meta description 按 2026-12-05 的本地页面 HTML 记录。
 - `/translate-video`、`/ai-voiceover` 和 `/remove-music-from-video` 的 Title、H1、canonical 和 meta description 按 2026-12-06 的本地页面 HTML 记录。
 - `/audio-separation` 通过 301 重定向到 `/split-stems`，`/video-translation` 于 2026-12-20 按用户明确授权通过 301 重定向合并到 `/translate-video`，`/ai-voiceover` 于 2026-12-20 按用户明确授权下线移除；站点地图仅列出当前活跃页面的 canonical 地址。
@@ -34,7 +34,7 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 | `/remove-music-from-video`           | Remove Music From Video           | Keep the Voice                 |
 | `/split-stems`                        | Split Stems                       | Separate Dialogue, Music & Effects |
 | `/languages`                          | Dubbing Languages                 | Video Translation             |
-| `/pricing`                            | AI Dubbing Pricing                | Start Free                    |
+| `/pricing`                            | AI Dubbing Pricing                | Pay Once or Subscribe         |
 | `/how-to-dub-a-video`                 | How to Dub a Video                | into Another Language         |
 | `/blog`                               | Dubbing Guides                    | DubbingNow Journal            |
 | `/blog/preparing-a-video-for-dubbing` | Prepare Your Video for AI Dubbing | preparing a video for dubbing |
@@ -85,7 +85,7 @@ Title 措辞、H1 补充句和 meta description 的调整遵守 [AGENTS.md](AGEN
 | `/remove-music-from-video`           | Remove Music From Video — Keep the Voice                    | Remove Music From Video                          | `https://dubbingnow.com/remove-music-from-video`           |
 | `/split-stems`                       | Split Stems: Separate Any Audio Into Individual Tracks     | Split Stems                                      | `https://dubbingnow.com/split-stems`                        |
 | `/languages`                          | Dubbing Languages - Explore Video Translation \| DubbingNow | A world of languages.                            | `https://dubbingnow.com/languages`                          |
-| `/pricing`                            | AI Dubbing Pricing - Start Free \| DubbingNow               | AI dubbing pricing and credit plans             | `https://dubbingnow.com/pricing`                            |
+| `/pricing`                            | AI Dubbing Pricing – Pay Once or Subscribe \| DubbingNow               | AI dubbing pricing and credit plans             | `https://dubbingnow.com/pricing`                            |
 | `/how-to-dub-a-video`                 | How to Dub a Video into Another Language \| DubbingNow      | How to dub a video.                              | `https://dubbingnow.com/how-to-dub-a-video`                 |
 | `/blog`                               | The DubbingNow Journal - Dubbing Guides                     | The journal.                                     | `https://dubbingnow.com/blog`                               |
 | `/blog/preparing-a-video-for-dubbing` | Prepare Your Video for AI Dubbing \| DubbingNow             | Before you dub: give your words room to breathe. | `https://dubbingnow.com/blog/preparing-a-video-for-dubbing` |
@@ -128,7 +128,7 @@ meta description 属于谨慎区。核验日期见「基线来源与核验范围
 | `/remove-music-from-video`                     | Remove background music from your video, keep the spoken dialogue, and download a finished MP4 or a separate WAV audio track.                                |
 | `/split-stems`                                 | Separate dialogue, music and sound effects from an audio or video file. Preview each track and download it as a separate WAV file.                            |
 | `/languages`                                    | Explore target languages for AI video and audio dubbing, from Spanish and French to Japanese and Chinese.                                                     |
-| `/pricing`                                      | Compare monthly AI dubbing plans and get 5 minutes of standard dubbing when you create a free account.                                                        |
+| `/pricing`                                      | Dub one video without a subscription. Get 5 free minutes at signup or pay $9.90 once for 10 minutes of standard dubbing. Upload up to 5 minutes per file.                                                        |
 | `/how-to-dub-a-video`                           | Learn how to prepare a video, choose a target language, review translated speech, and download an AI dub.                                                     |
 | `/blog`                                         | Practical guides for translating your recordings and reaching audiences in another language.                                                                  |
 | `/blog/preparing-a-video-for-dubbing`           | Prepare your video for AI dubbing, with practical checks for narration, multi-speaker clarity, names, translation, and timing.                                |

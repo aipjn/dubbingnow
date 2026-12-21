@@ -4,9 +4,9 @@ import { PricingCards } from "@/components/pricing";
 import { Breadcrumbs } from "@/components/shell";
 import { Faq } from "@/components/content";
 export const metadata: Metadata = {
-  title: "AI Dubbing Pricing - Start Free | DubbingNow",
+  title: "AI Dubbing Pricing – Pay Once or Subscribe | DubbingNow",
   description:
-    "Compare monthly AI dubbing plans and get 5 minutes of standard dubbing when you create a free account.",
+    "Dub one video without a subscription. Get 5 free minutes at signup or pay $9.90 once for 10 minutes of standard dubbing. Upload up to 5 minutes per file.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -42,14 +42,12 @@ export default function PricingPage() {
     <>
       <Breadcrumbs items={[{ name: "Pricing" }]} />
       <section className="page-heading container">
-        <span className="eyebrow">START SMALL. THINK GLOBAL.</span>
-        <p>
-          <strong>From $0.82 per minute of dubbed video</strong>
-        </p>
         <h1>AI dubbing pricing and credit plans</h1>
         <p>
-          Buy 100 dubbing credits for $9.90 with the one-time Starter Pack.
-          No subscription is required.
+          Need to dub just one video? Pay $9.90 once for the Starter Pack.
+          You get 100 credits for up to 10 minutes of standard dubbing.
+          No subscription required. Unused pack credits never expire.
+          Upload up to 5 minutes per file.
         </p>
       </section>
       <section className="container">
@@ -87,11 +85,52 @@ export default function PricingPage() {
         </p>
         <PricingCards />
       </section>
+      <section className="container my-12">
+        <h2 className="mb-3 text-2xl font-semibold">
+          How much does it cost to dub one video?
+        </h2>
+        <p className="mb-4">
+          These examples assume a new account with all 50 signup credits,
+          standard dubbing and one target language. None requires a subscription.
+        </p>
+        <table className="language-guidance-table">
+          <caption className="sr-only">One-time costs by video length</caption>
+          <thead>
+            <tr>
+              <th scope="col">Video length</th>
+              <th scope="col">Upfront cost</th>
+              <th scope="col">Files to upload</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["3 minutes", "$0 with signup credits", "One file"],
+              ["5 minutes", "$0 with signup credits", "One file"],
+              ["8 minutes", "$9.90 Starter Pack", "Two 4-minute clips"],
+              ["10 minutes", "$9.90 Starter Pack", "Two 5-minute clips"],
+            ].map(([length, cost, files]) => (
+              <tr key={length}>
+                <th scope="row">{length}</th>
+                <td>{cost}</td>
+                <td>{files}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       <Faq
         items={[
           [
-            "Can I buy dubbing credits without a subscription?",
-            "Yes. The $9.90 Starter Pack includes 100 credits with no recurring billing. That covers 10 minutes of standard dubbing or 5 minutes of high-fidelity dubbing. Starter Pack credits never expire.",
+            "Can I pay once to dub a video without a subscription?",
+            "Yes. The $9.90 Starter Pack includes 100 credits with no recurring billing. That covers 10 minutes of standard dubbing or 5 minutes of high-fidelity dubbing.",
+          ],
+          [
+            "Do unused Starter Pack credits expire?",
+            "No. If you only dub videos occasionally, you can save unused Starter Pack credits for your next video.",
+          ],
+          [
+            "How much does it cost to dub a 10-minute video?",
+            "One $9.90 Starter Pack covers 10 minutes of standard dubbing in one target language. Split the video into two 5-minute clips and submit each separately. High-fidelity dubbing takes 200 credits for the same video.",
           ],
           [
             "How much does AI dubbing cost?",
