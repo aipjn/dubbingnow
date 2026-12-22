@@ -15,27 +15,52 @@ export default function Guide() {
         <span className="eyebrow">THE CREATOR’S GUIDE</span>
         <h1>How to dub a video.</h1>
         <p className="article-lead">
-          Take your recording from one language to another without rebuilding
-          the whole edit.
+          To dub a video in another language, translate the speech, record or
+          generate a new voice track, then match it to the original picture.
+          With DubbingNow, you can do this online without installing a video editor.
         </p>
+        <Link className="button button-dark" href="/auto-dubbing#dubbing-tool">
+          Dub a video online →
+        </Link>
         <h2>How to dub a video with AI</h2>
+        <ol className="list-decimal space-y-3 pl-6 leading-7">
+          <li>
+            <strong>Choose your video.</strong> Sign in and select an MP4 or
+            MOV up to 5 minutes long. Split longer videos at natural pauses.
+          </li>
+          <li>
+            <strong>Choose what viewers will hear.</strong> Set the spoken
+            language and the target language. Pick a preset voice or clone
+            the original voice with the speaker’s permission.
+          </li>
+          <li>
+            <strong>Check the credit estimate and start dubbing.</strong>{" "}
+            DubbingNow transcribes the speech, translates it and matches the
+            new audio to the video timeline.
+          </li>
+          <li>
+            <strong>Preview and download.</strong> Check names, numbers and
+            timing. Download the MP4 to share the video or the WAV to mix the
+            dubbed speech with music in your editor.
+          </li>
+        </ol>
         <p>
-          Start with a short video that has clear speech (up to four speakers
-          taking turns). Pick the spoken
-          language and one target language, choose a voice, and submit the
-          recording. AI transcribes and translates the speech, generates a new
-          voice track, and aligns it with the source timeline. Play the preview
-          alongside the original picture, check meaning and timing, and save the
-          approved video. Repeat the process for each language edition.
+          For example, dubbing a 3-minute English tutorial into Hindi uses 30
+          standard credits. That fits within the 50 credits included at signup.
+          The MP4 keeps the original picture, so translate any on-screen labels
+          separately.{" "}
+          <Link className="underline" href="/pricing">
+            Check dubbing costs
+          </Link>
         </p>
+        <h2>How to get a clear, well-timed dub</h2>
         <h3 className="mt-8 text-xl font-semibold">
           1. Prepare one clear recording
         </h3>
         <p>
           Choose an MP4 or MOV file and play the original before uploading it.
           Use a clip with clear, non-overlapping speech (up to four speakers).
-          If you
-          have separate microphone tracks, export the one you want to translate.
+          If you have separate microphone tracks, export the one you want to translate.
           A crowd, an interview with overlapping voices, or music at the same
           volume as the speaker can obscure words that affect the translation.
           Cut longer recordings at the end of an instruction or topic so each
@@ -101,7 +126,7 @@ export default function Guide() {
           dubbing allowance at the chosen voice quality.
         </p>
         <h3 className="mt-8 text-xl font-semibold">
-          3. Choose a voice and start the AI job
+          3. Choose a voice and start dubbing
         </h3>
         <p>
           Choose a preset voice when you want a consistent option you can test
