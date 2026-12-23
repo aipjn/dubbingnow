@@ -86,6 +86,29 @@ type WorkbenchTool =
   | (typeof removeMusic)["id"]
   | (typeof voices)["id"];
 
+function DubbingPanel({
+  fixedFixture,
+  ...settings
+}: DubbingSettings & { fixedFixture: boolean }) {
+  return (
+    <div id={dubbing.id} className={styles.panel}>
+      <DubbingTool {...settings} fixedFixture={fixedFixture} />
+    </div>
+  );
+}
+
+export function EmbeddedDubbingTool(settings: DubbingSettings) {
+  const fixedFixture = useFixedDubbingFixture();
+
+  return (
+    <div className={`${styles.workbench} ${styles.embedded}`}>
+      <Suspense fallback={null}>
+        <DubbingPanel {...settings} fixedFixture={fixedFixture} />
+      </Suspense>
+    </div>
+  );
+}
+
 export function DubbingWorkbench({
   tool = dubbing.id,
   ...settings
@@ -170,9 +193,7 @@ export function DubbingWorkbench({
       <div className={styles.content}>
         <Suspense fallback={null}>
         {tool === dubbing.id && (
-          <div id={dubbing.id} className={styles.panel}>
-            <DubbingTool {...settings} fixedFixture={fixedFixture} />
-          </div>
+          <DubbingPanel {...settings} fixedFixture={fixedFixture} />
         )}
         {tool === translation.id && (
           <section

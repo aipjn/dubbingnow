@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmbeddedDubbingTool } from "@/components/dubbing-workbench";
 import { Breadcrumbs } from "@/components/shell";
 export const metadata: Metadata = {
   title: "How to Dub a Video into Another Language | DubbingNow",
@@ -11,32 +12,86 @@ export default function Guide() {
   return (
     <>
       <Breadcrumbs items={[{ name: "How to dub a video" }]} />
-      <article className="article container">
-        <span className="eyebrow">THE CREATOR’S GUIDE</span>
-        <h1>How to dub a video.</h1>
-        <p className="article-lead">
-          To dub a video in another language, translate the speech, record or
-          generate a new voice track, then match it to the original picture.
-          With DubbingNow, you can do this online without installing a video editor.
+      <section className="container pt-8" aria-labelledby="guide-title">
+        <h1 id="guide-title" className="text-3xl font-semibold sm:text-5xl">
+          How to dub a video.
+        </h1>
+        <p className="mt-3 max-w-3xl">
+          To dub a video in another language, translate the speech and match a
+          new voice track to the original picture. Use DubbingNow below to dub a
+          short tutorial, screen recording, or interview online.
         </p>
-        <Link className="button button-dark" href="/auto-dubbing#dubbing-tool">
-          Dub a video online →
-        </Link>
+        <EmbeddedDubbingTool kind="video" />
+      </section>
+      <article className="article container">
+        <h2>Which dubbing method fits your video?</h2>
+        <ul className="list-disc space-y-3 pl-6 leading-7">
+          <li>
+            <strong>Screen recordings and tutorials.</strong> Use the tool above
+            to replace the narration and keep the original picture. Translate
+            any text shown on screen separately.
+          </li>
+          <li>
+            <strong>Interviews.</strong> DubbingNow handles up to four speakers
+            taking turns. For clear voices, choose presets or clone the
+            speakers’ voices with their permission.
+          </li>
+          <li>
+            <strong>Close-up talking heads.</strong> Use a lip-sync tool if you
+            need the speaker’s mouth movements to match the new dialogue.
+          </li>
+          <li>
+            <strong>YouTube-only releases.</strong> Check whether automatic
+            dubbing is available in YouTube Studio for your video.
+          </li>
+          <li>
+            <strong>Performances and scripted drama.</strong> Work with voice
+            actors and an editor when delivery and timing need individual
+            direction.
+          </li>
+        </ul>
+        <h2>Hear a short English-to-Spanish example</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <figure>
+            <figcaption className="mb-2 font-semibold">
+              Original English
+            </figcaption>
+            <video
+              aria-label="Original English sample"
+              className="aspect-video w-full rounded-lg bg-black"
+              controls
+              playsInline
+              preload="none"
+              src="/demo/english.mp4"
+            />
+          </figure>
+          <figure>
+            <figcaption className="mb-2 font-semibold">Spanish dub</figcaption>
+            <video
+              aria-label="Spanish dubbed sample"
+              className="aspect-video w-full rounded-lg bg-black"
+              controls
+              playsInline
+              preload="none"
+              src="/demo/spanish.mp4"
+            />
+          </figure>
+        </div>
         <h2>How to dub a video with AI</h2>
         <ol className="list-decimal space-y-3 pl-6 leading-7">
           <li>
-            <strong>Choose your video.</strong> Sign in and select an MP4 or
-            MOV up to 5 minutes long. Split longer videos at natural pauses.
+            <strong>Choose your video.</strong> Sign in and select an MP4 or MOV
+            up to 5 minutes long. Split longer videos at natural pauses.
           </li>
           <li>
             <strong>Choose what viewers will hear.</strong> Set the spoken
-            language and the target language. Pick a preset voice or clone
-            the original voice with the speaker’s permission.
+            language and the target language. Pick a preset voice or clone the
+            original voice with the speaker’s permission.
           </li>
           <li>
             <strong>Check the credit estimate and start dubbing.</strong>{" "}
-            DubbingNow transcribes the speech, translates it and matches the
-            new audio to the video timeline.
+            DubbingNow transcribes the speech, translates it and matches the new
+            audio to the video timeline.
           </li>
           <li>
             <strong>Preview and download.</strong> Check names, numbers and
@@ -45,10 +100,9 @@ export default function Guide() {
           </li>
         </ol>
         <p>
-          For example, dubbing a 3-minute English tutorial into Hindi uses 30
-          standard credits. That fits within the 50 credits included at signup.
-          The MP4 keeps the original picture, so translate any on-screen labels
-          separately.{" "}
+          A three-minute tutorial uses 30 standard credits for one target
+          language. New accounts receive 50 credits, and you can buy more with a
+          one-time pack.{" "}
           <Link className="underline" href="/pricing">
             Check dubbing costs
           </Link>
@@ -60,13 +114,13 @@ export default function Guide() {
         <p>
           Choose an MP4 or MOV file and play the original before uploading it.
           Use a clip with clear, non-overlapping speech (up to four speakers).
-          If you have separate microphone tracks, export the one you want to translate.
-          A crowd, an interview with overlapping voices, or music at the same
-          volume as the speaker can obscure words that affect the translation.
-          Cut longer recordings at the end of an instruction or topic so each
-          clip makes sense on its own. Leave a pause between actions, especially
-          when the video changes slides or the narrator points to a button.
-          Check the current upload limits in{" "}
+          If you have separate microphone tracks, export the one you want to
+          translate. A crowd, an interview with overlapping voices, or music at
+          the same volume as the speaker can obscure words that affect the
+          translation. Cut longer recordings at the end of an instruction or
+          topic so each clip makes sense on its own. Leave a pause between
+          actions, especially when the video changes slides or the narrator
+          points to a button. Check the current upload limits in{" "}
           <Link className="underline" href="/ai-video-dubbing">
             AI video dubbing
           </Link>
@@ -82,10 +136,10 @@ export default function Guide() {
           2. Set the source and target languages
         </h3>
         <p>
-          In{" "}
-          <Link className="underline" href="/auto-dubbing">
-            Auto Dubbing
-          </Link>
+          In the{" "}
+          <a className="underline" href="#dubbing-tool">
+            dubbing tool
+          </a>
           , set the language spoken in the recording. Auto-detect is available
           if you are unsure, but explicitly selecting the main spoken language
           is useful when a narrator introduces themselves in one language and
@@ -97,8 +151,7 @@ export default function Guide() {
           >
             Hindi dubbing
           </Link>
-          . To give a video another edition for the Americas,
-          explore{" "}
+          . To give a video another edition for the Americas, explore{" "}
           <Link
             className="underline"
             href="/languages/spanish/dub-video-to-spanish"
@@ -293,9 +346,9 @@ export default function Guide() {
           language labels. Link viewers to the edition that matches the language
           they chose for the rest of their onboarding.
         </p>
-        <Link className="button button-dark" href="/auto-dubbing#dubbing-tool">
-          Try Auto Dubbing →
-        </Link>
+        <a className="button button-dark" href="#dubbing-tool">
+          Dub your video ↑
+        </a>
       </article>
     </>
   );

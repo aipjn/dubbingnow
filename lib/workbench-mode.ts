@@ -11,6 +11,7 @@ const fixtureParam = "fixture";
 const fixtureChanged = "dubbingnow-fixture-changed";
 const dubbingPaths = [
   "/",
+  "/how-to-dub-a-video",
   ...tools.map(({ slug }) => `/${slug}`),
   ...languages.map(({ slug }) => `/languages/${slug}/dub-video-to-${slug}`),
 ];
