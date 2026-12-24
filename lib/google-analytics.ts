@@ -16,9 +16,11 @@ export function updateGoogleAnalytics(
 ) {
   if (location.hostname !== googleAnalyticsHost) return;
 
+  // The Google tag can restore the browser query even with page_location set.
+  const canReport = enabled && !location.search && !location.hash;
   const browser: AnalyticsWindow = window;
-  browser[disableKey] = !enabled;
-  if (!enabled || !pageChanged) return;
+  browser[disableKey] = !canReport;
+  if (!canReport || !pageChanged) return;
 
   const pageLocation = location.origin + path;
   let pageReferrer = "";
