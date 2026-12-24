@@ -7,7 +7,8 @@ export const analyticsEnabled = Boolean(
   token?.startsWith("phc_") &&
   (host === "https://us.i.posthog.com" || host === "https://eu.i.posthog.com"),
 );
-const preference = "dn.analytics.v1";
+export const googleAnalyticsHost = "dubbingnow.com";
+const preference = "dn.analytics.v2";
 const session = "dn.analytics.session";
 const pages = new Set([
   "/",
@@ -32,13 +33,15 @@ export function publicPage(path: string) {
 export function consent() {
   try {
     if (
-      !analyticsEnabled ||
+      (!analyticsEnabled && location.hostname !== googleAnalyticsHost) ||
       navigator.doNotTrack === "1" ||
       (navigator as Navigator & { globalPrivacyControl?: boolean })
         .globalPrivacyControl
     )
       return "blocked";
     const value = localStorage.getItem(preference);
+    if (value === null && localStorage.getItem("dn.analytics.v1") === "no")
+      return "no";
     return value === "yes" || value === "no" ? value : "ask";
   } catch {
     return "blocked";
@@ -128,7 +131,7 @@ export function propertiesFor(event: Event, path: string, fields: Fields) {
 
 export function track(event: Event, fields: Fields = {}) {
   try {
-    if (consent() !== "yes") return;
+    if (!analyticsEnabled || consent() !== "yes") return;
     const properties = propertiesFor(event, location.pathname, fields);
     if (!properties) return;
     let id = sessionStorage.getItem(session);

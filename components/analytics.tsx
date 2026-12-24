@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { chooseAnalytics, consent, publicPage, track } from "@/lib/analytics";
+import { updateGoogleAnalytics } from "@/lib/google-analytics";
 import styles from "./analytics.module.css";
 
 function subscribe(sync: () => void) {
@@ -41,7 +42,9 @@ export function Analytics() {
   const choice = useChoice();
   const last = useRef("");
   useEffect(() => {
-    if (choice !== "yes" || !publicPage(path)) {
+    const enabled = choice === "yes" && publicPage(path);
+    updateGoogleAnalytics(enabled, path, last.current !== path);
+    if (!enabled) {
       last.current = "";
       return;
     }
@@ -53,8 +56,8 @@ export function Analytics() {
   return (
     <aside className={styles.notice} aria-label="Optional analytics">
       <p>
-        May we use PostHog to see which steps work and where dubbing fails? No
-        recordings or screen replay.{" "}
+        May we use Google Analytics and PostHog to understand visits and improve
+        dubbing?{" "}
         <a href="/privacy#analytics">Privacy details</a>
       </p>
       <div>

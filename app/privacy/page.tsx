@@ -75,6 +75,11 @@ export default function Privacy() {
       </p>
       <h2 id="analytics">Optional usage analytics</h2>
       <p>
+        With your permission, Google Analytics uses cookies to measure visits
+        and traffic sources. We send page views for selected public pages and
+        omit query strings and fragments from the page address.
+      </p>
+      <p>
         With your permission, PostHog receives public page paths, selected
         clicks, dubbing settings, processing outcomes and checkout steps.
         Your browser stores your choice and uses a random identifier for the
