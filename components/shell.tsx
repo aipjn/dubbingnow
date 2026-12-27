@@ -93,6 +93,7 @@ export function Footer() {
           <Link href="/languages">Supported languages</Link>
           <Link href="/pricing">Pricing</Link>
           <Link href="/how-to-dub-a-video">How to dub a video</Link>
+          <Link href="/compare">Compare dubbing tools</Link>
           <Link href="/blog">Blog</Link>
         </div>
         <div>

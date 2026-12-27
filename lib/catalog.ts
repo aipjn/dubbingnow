@@ -226,7 +226,7 @@ export const aiVoiceover = {
 
 // Seed Audio tools use Auth0 authentication, D1 credit billing, and R2 direct upload in production.
 export const seedToolsEnabled = true;
-export const separationPagesEnabled = false;
+export const separationPagesEnabled = true;
 export const seedToolPages = !seedToolsEnabled
   ? []
   : separationPagesEnabled

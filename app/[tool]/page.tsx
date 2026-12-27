@@ -101,6 +101,17 @@ export default async function ToolPage({
             before preparing the audio for dubbing.
           </p>
         )}
+        <p>
+          New to dubbing? Follow our{" "}
+          <Link className="underline" href="/how-to-dub-a-video">
+            step-by-step guide on how to dub a video in another language
+          </Link>
+          , or{" "}
+          <Link className="underline" href="/compare">
+            compare DubbingNow with other AI dubbing tools
+          </Link>
+          .
+        </p>
       </div>
       <HowItWorks />
       {tool.slug === "auto-dubbing" && <AutoDubbingGuide />}

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { languages, seedToolPages, siteUrl, tools } from "@/lib/catalog";
+import { comparisons } from "@/lib/comparisons";
 export default function sitemap(): MetadataRoute.Sitemap {
   const paths = [
     "/",
@@ -7,6 +8,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...seedToolPages.map(({ path }) => path),
     "/languages",
     ...languages.map((l) => `/languages/${l.slug}/dub-video-to-${l.slug}`),
+    "/compare",
+    ...comparisons.map((c) => `/compare/${c.slug}`),
     "/pricing",
     "/how-to-dub-a-video",
     "/blog",

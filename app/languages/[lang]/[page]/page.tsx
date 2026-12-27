@@ -196,7 +196,16 @@ export default async function LanguagePage({
               </span>
             ))}
             . Use a short sample for each edition and have a fluent reviewer
-            check the terminology and timing.
+            check the terminology and timing. If this is your first multilingual
+            release, see{" "}
+            <Link className="underline" href="/how-to-dub-a-video">
+              how to dub a video in another language
+            </Link>{" "}
+            or{" "}
+            <Link className="underline" href="/compare">
+              compare AI dubbing tools
+            </Link>
+            .
           </p>
         </div>
       )}
